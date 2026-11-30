@@ -7,7 +7,7 @@ class MovingTarget(unittest.TestCase):
     def setUp(self):
         self.target = ScanModel('FB_FunFairTarget')
         self.scan(FirstScan=True, GameState=0, HighDifficulty=True,
-                         ClosePosition_um=22000, OpenPosition_um=1000, FixedTarget_um=13000)
+                         ClosePosition_um=22000, OpenPosition_um=1000, FixedTarget_um=13000, BaseTolerance_um=1000)
 
     def scan(self, n=1, **values):
         self.target.v.update(values)
@@ -40,6 +40,9 @@ class MovingTarget(unittest.TestCase):
         self.assertEqual(self.scan(GameState=30, HighDifficulty=True)['Target_um'], original)
         self.assertLess(self.scan(120)['Target_um'], original)
         frame = self.scan(HighDifficulty=False)
+        self.assertEqual(frame['ActiveMode'], 2)
+        self.scan(GameState=80)
+        frame = self.scan(GameState=30)
         self.assertEqual((frame['ActiveMode'], frame['Target_um']), (1, 13000))
 
     def test_bool_change_during_pause_applies_when_motion_resumes(self):
@@ -49,3 +52,22 @@ class MovingTarget(unittest.TestCase):
         self.assertEqual(self.scan(GameState=80)['ActiveMode'], 2)
         frame = self.scan(GameState=30)
         self.assertEqual((frame['ActiveMode'], frame['Target_um']), (1, 13000))
+
+    def test_three_levels_apply_at_round_boundary(self):
+        for level, tolerance, min_leg, max_leg in (
+            (1, 1000, 2300, 5200), (2, 800, 2300, 4500), (3, 600, 2000, 3800),
+        ):
+            with self.subTest(level=level):
+                self.scan(GameState=80, FirstScan=False)
+                frame = self.scan(GameState=30, DifficultyRequest=level)
+                self.assertEqual(frame['ActiveDifficulty'], level)
+                self.assertEqual(frame['ActiveMode'], 2)
+                self.assertEqual(frame['ActiveTolerance_um'], tolerance)
+                self.assertTrue(min_leg <= frame['Duration_ms'] <= max_leg)
+                self.scan(GameState=50, DifficultyRequest=99, BaseTolerance_um=1100)
+                self.assertEqual(frame['ActiveDifficulty'], level)
+                self.assertEqual(frame['ActiveTolerance_um'], tolerance)
+                self.scan(GameState=80, BaseTolerance_um=1000)
+                self.assertEqual(frame['ActiveTolerance_um'], tolerance)
+                self.scan(GameState=30)
+                self.assertEqual(frame['ActiveDifficulty'], level)

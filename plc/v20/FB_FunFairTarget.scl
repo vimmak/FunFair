@@ -6,17 +6,22 @@ VERSION : 1.0
       ClosePosition_um : DInt;
       OpenPosition_um : DInt;
       FixedTarget_um : DInt;
-      HighDifficulty : Bool; // FALSE = fixed target, TRUE = moving target
+      HighDifficulty : Bool; // Local fallback while DifficultyRequest is zero
+      DifficultyRequest : Word;
+      BaseTolerance_um : DInt;
    END_VAR
    VAR_OUTPUT
       Target_um : DInt;
       ActiveMode : Word;
+      ActiveDifficulty : Word;
+      ActiveTolerance_um : DInt;
    END_VAR
    VAR
       Leg : TON_TIME;
       TowardsOpen : Bool;
       ResetLeg : Bool;
       Running : Bool;
+      WasInRound : Bool;
       Duration_ms : DInt;
       LegStart_um : DInt;
       LegEnd_um : DInt;
@@ -24,13 +29,18 @@ VERSION : 1.0
    END_VAR
    VAR_TEMP
       CanRun : Bool;
-      RequestedMode : Word;
+      RequestedDifficulty : Word;
+      MinLeg_ms : DInt;
+      LegRange_ms : DInt;
       Phase : LReal;
       Progress : LReal;
    END_VAR
 BEGIN
    IF #FirstScan THEN
       #ActiveMode := W#16#0001;
+      #ActiveDifficulty := W#16#0000;
+      #ActiveTolerance_um := #BaseTolerance_um;
+      #WasInRound := FALSE;
       #Target_um := #FixedTarget_um;
       #TowardsOpen := TRUE;
       #Running := FALSE;
@@ -41,22 +51,47 @@ BEGIN
    #RandomState := (25173 * #RandomState + 13849) MOD 65536;
    #CanRun := NOT #FirstScan
       AND ((#GameState = 30) OR (#GameState = 40) OR (#GameState = 50));
-   IF #HighDifficulty THEN
-      #RequestedMode := W#16#0002;
-   ELSE
-      #RequestedMode := W#16#0001;
+   IF #CanRun AND NOT #WasInRound THEN
+      #RequestedDifficulty := #ActiveDifficulty;
+      IF (#DifficultyRequest >= W#16#0001) AND (#DifficultyRequest <= W#16#0003) THEN
+         #RequestedDifficulty := #DifficultyRequest;
+      ELSIF #DifficultyRequest = W#16#0000 THEN
+         IF #HighDifficulty THEN
+            #RequestedDifficulty := W#16#0001;
+         ELSE
+            #RequestedDifficulty := W#16#0000;
+         END_IF;
+      END_IF;
+      IF #ActiveDifficulty <> #RequestedDifficulty THEN
+         #TowardsOpen := TRUE;
+         #Target_um := #ClosePosition_um;
+      END_IF;
+      #ActiveDifficulty := #RequestedDifficulty;
+      #ActiveMode := W#16#0001;
+      IF #ActiveDifficulty <> W#16#0000 THEN
+         #ActiveMode := W#16#0002;
+      END_IF;
+      #ActiveTolerance_um := #BaseTolerance_um;
+      IF #ActiveDifficulty = W#16#0002 THEN
+         #ActiveTolerance_um := LREAL_TO_DINT(DINT_TO_LREAL(#BaseTolerance_um) * 0.8);
+      ELSIF #ActiveDifficulty = W#16#0003 THEN
+         #ActiveTolerance_um := LREAL_TO_DINT(DINT_TO_LREAL(#BaseTolerance_um) * 0.6);
+      END_IF;
    END_IF;
-   IF #CanRun AND (#ActiveMode <> #RequestedMode) THEN
-      #Running := FALSE;
-      #TowardsOpen := TRUE;
-      #Target_um := #ClosePosition_um;
-      #ActiveMode := #RequestedMode;
+   #WasInRound := #CanRun;
+   #MinLeg_ms := 2300;
+   #LegRange_ms := 2901;
+   IF #ActiveDifficulty = W#16#0002 THEN
+      #LegRange_ms := 2201;
+   ELSIF #ActiveDifficulty = W#16#0003 THEN
+      #MinLeg_ms := 2000;
+      #LegRange_ms := 1801;
    END_IF;
    IF NOT #CanRun OR (#ActiveMode <> W#16#0002) THEN
       #Running := FALSE;
    ELSIF NOT #Running THEN
       #ResetLeg := TRUE;
-      #Duration_ms := 2300 + (#RandomState MOD 2901);
+      #Duration_ms := #MinLeg_ms + (#RandomState MOD #LegRange_ms);
       #Running := TRUE;
    END_IF;
    IF #Running AND #ResetLeg THEN
@@ -78,7 +113,7 @@ BEGIN
          + #Progress * (DINT_TO_LREAL(#LegEnd_um) - DINT_TO_LREAL(#LegStart_um)));
       IF #Leg.Q THEN
          #TowardsOpen := NOT #TowardsOpen;
-         #Duration_ms := 2300 + (#RandomState MOD 2901);
+         #Duration_ms := #MinLeg_ms + (#RandomState MOD #LegRange_ms);
          #ResetLeg := TRUE;
       END_IF;
    END_IF;

@@ -1,13 +1,18 @@
+export const registerCounts = { 1: 24, 2: 26, 3: 26, 4: 28 }
+export const difficultyRegister = 26
+export const isDifficulty = value => [1, 2, 3].includes(value)
+
 export function decode(words) {
-  if (words[0] !== 0x4646 || !((words[1] === 1 && words.length === 24) ||
-      ([2, 3].includes(words[1]) && words.length === 26))) {
+  if (words[0] !== 0x4646 || !registerCounts[words[1]] || words.length !== registerCounts[words[1]]) {
     throw new Error('显示 DB 地址或协议版本不匹配')
   }
   const dint = i => (words[i] << 16) | words[i + 1]
   return {
     mode: words[1] === 1 ? 1 : [1, 2].includes(words[24]) ? words[24] : null,
     protocolVersion: words[1],
-    resultMode: words[1] === 3 && [1, 2].includes(words[25]) ? words[25] : null,
+    difficultyRequest: isDifficulty(words[26]) ? words[26] : null,
+    activeDifficulty: isDifficulty(words[27]) ? words[27] : null,
+    resultMode: words[1] >= 3 && [1, 2].includes(words[25]) ? words[25] : null,
     activeModeWord: words[1] >= 2 ? words[24] : null,
     heartbeat: words[2], state: words[3], valid: !!words[4], success: !!words[5],
     fault: words[6], gripperFault: words[7], seq: words[8], lastSuccess: !!words[9],
@@ -31,11 +36,16 @@ export function replay(ms) {
 }
 
 
-export function movingReplay(ms) {
+export function movingReplay(ms, difficulty = 1) {
   const round = Math.floor(ms / 8000)
   const local = ms % 8000
   const elapsed = Math.min(local, 5400)
-  const duration = 2300 + (round * 977 + 1470) % 2901
+  const [minLeg, maxLeg, tolerance] = {
+    1: [2300, 5200, 1000],
+    2: [2300, 4500, 800],
+    3: [2000, 3800, 600]
+  }[difficulty]
+  const duration = minLeg + (round * 977 + 1470) % (maxLeg - minLeg + 1)
   const t = (elapsed % duration) / duration
   const ease = t * t * (3 - 2 * t)
   const phase = Math.floor(elapsed / duration) % 2 ? 1 - ease : ease
@@ -43,7 +53,7 @@ export function movingReplay(ms) {
   const actual = local < 5400 ? 1000 + (local * 5 <= 21000 ? local * 5 : 42000 - local * 5) : 16000
   const valid = local >= 6000 && local < 7500
   return {
-    ...replay(ms), mode: 2, target, actual, error: actual - target,
-    success: valid && Math.abs(actual - target) < 1000
+    ...replay(ms), mode: 2, target, actual, tolerance, error: actual - target,
+    success: valid && Math.abs(actual - target) < tolerance
   }
 }

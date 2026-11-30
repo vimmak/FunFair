@@ -2,6 +2,7 @@ import { createApp } from '/vue.js'
 
 const runningStates = [30, 40, 50]
 const stoppingStates = [55, 60, 70]
+const difficultyLabels = { 1: '简单', 2: '进阶', 3: '挑战' }
 
 createApp({
   data: () => ({
@@ -11,7 +12,11 @@ createApp({
     reason: '',
     received: 0,
     full: false,
-    fullscreenError: ''
+    fullscreenError: '',
+    difficultyLabels,
+    difficultySelection: 1,
+    difficultyBusy: false,
+    difficultyMessage: ''
   }),
   computed: {
     frame() { return this.online ? this.f : null },
@@ -29,6 +34,12 @@ createApp({
     modeLabel() {
       if (!this.frame) return ''
       return { 1: '固定目标', 2: '移动目标' }[this.frame.mode] ?? '模式未知'
+    },
+    canSetDifficulty() { return this.frame?.protocolVersion === 4 },
+    activeDifficultyLabel() { return difficultyLabels[this.frame?.activeDifficulty] },
+    queuedDifficultyLabel() {
+      const { difficultyRequest, activeDifficulty } = this.frame ?? {}
+      return difficultyRequest !== activeDifficulty ? difficultyLabels[difficultyRequest] : undefined
     },
     canFullscreen() { return document.fullscreenEnabled === true },
     tone() {
@@ -75,6 +86,35 @@ createApp({
     mm(value) { return Number.isFinite(value) ? (value / 1000).toFixed(3) : '—' },
     signed(value) { return (value > 0 ? '+' : '') + this.mm(value) },
     hex(value) { return Number.isFinite(value) ? '0x' + value.toString(16).padStart(4, '0').toUpperCase() : '—' },
+    openDifficulty() {
+      const dialog = this.$refs.difficultyDialog
+      if (dialog.open) return
+      this.difficultySelection = this.frame?.difficultyRequest ?? this.frame?.activeDifficulty ?? 1
+      this.difficultyMessage = ''
+      dialog.showModal()
+    },
+    async setDifficulty() {
+      this.difficultyBusy = true
+      this.difficultyMessage = ''
+      try {
+        const response = await fetch('/api/difficulty', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ difficulty: this.difficultySelection })
+        })
+        if (!response.ok) {
+          const result = await response.json().catch(() => ({}))
+          throw new Error(result.error ?? '难度请求未确认')
+        }
+        this.difficultyMessage = this.demo
+          ? '已写入请求。下一轮演示时生效。'
+          : '已写入请求。按实体复位按钮进入下一轮时生效。'
+      } catch (error) {
+        this.difficultyMessage = error.message
+      } finally {
+        this.difficultyBusy = false
+      }
+    },
     async fullscreen() {
       this.fullscreenError = ''
       try {
@@ -87,6 +127,12 @@ createApp({
   },
   mounted() {
     document.addEventListener('fullscreenchange', () => { this.full = !!document.fullscreenElement })
+    document.addEventListener('keydown', event => {
+      if (event.altKey && event.shiftKey && event.code === 'KeyD' && !event.repeat) {
+        event.preventDefault()
+        this.openDifficulty()
+      }
+    })
     const events = new EventSource('/events')
     events.onmessage = ({ data }) => {
       const frame = JSON.parse(data)

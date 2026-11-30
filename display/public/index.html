@@ -16,7 +16,7 @@
     <div class="toolbar">
       <h1>精准停位挑战</h1>
       <div class="controls">
-        <span class="mode" v-if="modeLabel">{{ modeLabel }}</span>
+        <span class="mode" v-if="modeLabel">{{ activeDifficultyLabel ? activeDifficultyLabel + ' · ' + modeLabel : modeLabel }}</span>
         <span class="connection" :class="{connected: online}">{{ connectionLabel }}</span>
         <button type="button" v-if="canFullscreen" @click="fullscreen">
           <span class="fullscreen-icon" aria-hidden="true"></span>
@@ -90,6 +90,23 @@
       </div>
     </footer>
   </div>
+  <dialog ref="difficultyDialog" class="difficulty-dialog" aria-labelledby="difficulty-title">
+    <h2 id="difficulty-title">选择难度</h2>
+    <p v-if="canSetDifficulty">
+      当前 {{ activeDifficultyLabel ?? (modeLabel || '等待启动') }}
+      <span v-if="queuedDifficultyLabel"> · 待生效 {{ queuedDifficultyLabel }}</span>
+    </p>
+    <p v-else>请连接支持三档难度的 PLC（显示协议 4）。</p>
+    <form v-if="canSetDifficulty" @submit.prevent="setDifficulty">
+      <label for="difficulty-choice">下一轮难度</label>
+      <select id="difficulty-choice" v-model.number="difficultySelection" :disabled="difficultyBusy">
+        <option v-for="(label, level) in difficultyLabels" :key="level" :value="Number(level)">{{ label }}</option>
+      </select>
+      <button type="submit" :disabled="difficultyBusy">保存</button>
+    </form>
+    <p v-if="difficultyMessage" role="status">{{ difficultyMessage }}</p>
+    <form method="dialog"><button type="submit">关闭</button></form>
+  </dialog>
 </main>
 <script type="module" src="/app.js"></script>
 </body>

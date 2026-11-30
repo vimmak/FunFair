@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { decode, replay } from './protocol.js'
+import { decode, movingReplay, replay } from './protocol.js'
 
 test('现场截图与寄存器映射，包括负偏差和高字', () => {
   const words = [0x4646,1,3,80,1,0,0,0,7,0,0,22000,0,22000,0,1000,0,13000,0,1000,0,9000,0,9000]
@@ -39,4 +39,20 @@ test('新版报文分别解码当前难度和上轮判分难度', () => {
   assert.equal(decode(words).resultMode, 2)
   words[1] = 2
   assert.equal(decode(words).resultMode, null)
+})
+
+test('协议 4 分别回传待生效和实际难度，并保留 V2 模式字段', () => {
+  const words = [0x4646, 4, ...Array(22).fill(0), 2, 1, 3, 2]
+  const frame = decode(words)
+  assert.deepEqual([frame.mode, frame.resultMode, frame.difficultyRequest, frame.activeDifficulty], [2, 1, 3, 2])
+  words[26] = 4
+  assert.equal(decode(words).difficultyRequest, null)
+  assert.throws(() => decode(words.slice(0, 26)))
+})
+
+test('三档演示保持夹爪轨迹，改变目标轨迹和判定容差', () => {
+  const frames = [1, 2, 3].map(level => movingReplay(9600, level))
+  assert.equal(new Set(frames.map(frame => frame.actual)).size, 1)
+  assert.equal(new Set(frames.map(frame => frame.target)).size, 3)
+  assert.deepEqual(frames.map(frame => frame.tolerance), [1000, 800, 600])
 })
