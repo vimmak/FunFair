@@ -86,14 +86,21 @@
       </section>
       <aside v-if="rankingEnabled" class="ranking" aria-labelledby="ranking-title">
         <h2 id="ranking-title">成绩排行榜</h2>
-        <label class="sr-only" for="ranking-group">榜单档位</label>
-        <select id="ranking-group" v-model="rankingFilter">
-          <option value="">当前档 · {{ rankingLabels[f?.rankGroup || 'simple'] }}</option>
-          <option v-for="(label, group) in rankingLabels" :key="group" :value="group">{{ label }}</option>
-        </select>
-        <ol v-if="leaders.length" class="ranking-list">
-          <li v-for="(entry, index) in leaders" :key="index">
-            <span class="ranking-place">{{ index + 1 }}</span>
+        <div class="ranking-subhead">
+          <span>前 8 名 · 按绝对偏差排名</span>
+          <label class="sr-only" for="ranking-group">榜单档位</label>
+          <select id="ranking-group" v-model="rankingFilter">
+            <option value="">当前档 · {{ rankingLabels[f?.rankGroup || 'simple'] }}</option>
+            <option v-for="(label, group) in rankingLabels" :key="group" :value="group">{{ label }}</option>
+          </select>
+        </div>
+        <ol v-if="leaders.length" class="ranking-list" aria-label="前八名">
+          <li v-for="(entry, index) in leaders" :key="index" :data-medal="medals[index]?.style">
+            <span class="ranking-slot">
+              <img v-if="medals[index]" class="ranking-medal" width="144" height="144"
+                   :src="'/medals/' + medals[index].style + '.webp'" :alt="medals[index].label">
+              <span v-else class="ranking-place">{{ index + 1 }}</span>
+            </span>
             <b class="ranking-name" :title="entry.name">{{ entry.name }}</b>
             <span class="ranking-error">{{ mm(Math.abs(entry.errorUm)) }} <small>mm</small></span>
           </li>

@@ -368,19 +368,21 @@ small { color: var(--muted); font: 600 max(12px, .34em) var(--number-font); }
 .difficulty-dialog button:disabled { opacity: .6; cursor: wait; }
 
 .game-layout { display: grid; min-width: 0; }
-.game-layout.with-ranking { grid-template-columns: minmax(0, 3fr) minmax(0, 1fr); gap: 1cqw; }
+.game-layout.with-ranking { grid-template-columns: minmax(0, 2.12fr) minmax(0, 1fr); gap: 1cqw; }
 .ranking {
   min-width: 0;
-  padding: 1.6cqw 1.2cqw;
+  display: flex;
+  flex-direction: column;
+  padding: 1.45cqw 1.35cqw 1.15cqw;
   border: 1px solid var(--line);
   border-top: .26cqw solid var(--brand-blue);
   border-radius: .75cqw;
   background: var(--surface);
 }
 .ranking h2 {
-  margin: 0 0 .6em;
+  margin: 0;
   color: var(--brand-navy);
-  font-size: max(20px, 1.5cqw);
+  font-size: max(22px, 1.78cqw);
 }
 .ranking select, .record-form input {
   width: 100%;
@@ -392,24 +394,69 @@ small { color: var(--muted); font: 600 max(12px, .34em) var(--number-font); }
   color: var(--ink);
   font: inherit;
 }
-.ranking select { font-size: max(14px, .95cqw); }
+.ranking-subhead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: .45em;
+  color: var(--muted);
+  font-size: max(13px, .92cqw);
+}
+.ranking select { width: auto; min-height: max(36px, 1.9cqw); font-size: max(14px, .95cqw); }
 .ranking select:focus-visible, .record-form input:focus-visible {
   outline: 3px solid var(--brand-navy);
   outline-offset: 2px;
 }
-.ranking-list { padding: 0; margin: 1cqw 0 0; list-style: none; }
+.ranking-list {
+  display: grid;
+  flex: 1;
+  grid-template-rows: repeat(8, minmax(0, 1fr));
+  gap: .4cqw;
+  padding: 0;
+  margin: .55cqw 0 0;
+  list-style: none;
+}
 .ranking-list li {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) auto;
-  align-items: baseline;
-  gap: .45em;
-  padding: .72em 0;
-  border-bottom: 1px solid var(--line);
-  font-size: max(14px, 1.1cqw);
+  align-items: center;
+  min-width: 0;
+  gap: .55cqw;
+  padding: .12cqw .6cqw;
+  border: 1px solid #e1eaf0;
+  border-radius: .4cqw;
+  background: #f6f9fb;
 }
-.ranking-place { color: var(--brand-navy); font-weight: 700; }
-.ranking-name { overflow-wrap: anywhere; line-height: 1.4; }
-.ranking-error { color: var(--brand-navy); white-space: nowrap; }
+.ranking-list li[data-medal="purple"] { background: #faf7ff; border-color: #e1d5f2; --medal-glow: #7e47b079; }
+.ranking-list li[data-medal="gold"] { background: #fff9e8; border-color: #eedba4; --medal-glow: #c5882454; }
+.ranking-list li[data-medal="silver"] { background: #f1f5fa; border-color: #d3dee9; --medal-glow: #677f9950; }
+.ranking-list li[data-medal="bronze"] { background: #fcf2eb; border-color: #ebd2c2; --medal-glow: #ad64394b; }
+.ranking-slot, .ranking-place { display: grid; place-items: center; }
+.ranking-slot { width: max(30px, 2.45cqw); aspect-ratio: 1; }
+.ranking-medal {
+  display: block;
+  width: 100%;
+  height: auto;
+  filter: drop-shadow(0 1px 3px var(--medal-glow));
+}
+.ranking-place {
+  width: max(25px, 1.55cqw);
+  aspect-ratio: 1;
+  border: 1px solid #d1e1e9;
+  border-radius: 50%;
+  background: #eaf2f7;
+  color: var(--brand-navy);
+  font: 700 max(12px, .88cqw) var(--number-font);
+}
+.ranking-name { font-size: max(13px, .98cqw); overflow-wrap: anywhere; line-height: 1.25; }
+.ranking-error {
+  color: var(--brand-navy);
+  font: 700 max(16px, 1.12cqw) var(--number-font);
+  white-space: nowrap;
+}
+.ranking-error small { font-size: .64em; }
 .ranking-empty { color: var(--muted); }
 .ranking-dialog .record-form { display: grid; gap: 8px; margin-bottom: 12px; }
 .ranking-dialog .record-form button { justify-self: start; }
@@ -417,10 +464,15 @@ small { color: var(--muted); font: 600 max(12px, .34em) var(--number-font); }
 @media (max-width: 760px), (max-aspect-ratio: 1 / 1) {
   .game-layout.with-ranking { grid-template-columns: 1fr; gap: 14px; }
   .ranking { padding: 16px; border-top-width: 3px; border-radius: 8px; }
+  .ranking-list { grid-template-rows: none; gap: 5px; margin-top: 10px; }
+  .ranking-list li { min-height: 43px; padding: 4px 8px; gap: 8px; }
+  .ranking-slot { width: 34px; }
 }
 
 .game:has(.challenge-progress) { grid-template-rows: auto auto 1fr auto; }
 .challenge-progress {
+  padding-bottom: .45em;
+  border-bottom: 1px solid var(--line);
   display: flex;
   align-items: baseline;
   flex-wrap: wrap;

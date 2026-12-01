@@ -3,6 +3,12 @@ import { createApp } from '/vue.js'
 const runningStates = [30, 40, 50]
 const stoppingStates = [55, 60, 70]
 const difficultyLabels = { 1: '简单', 2: '进阶', 3: '挑战' }
+const medals = [
+  { style: 'purple', label: '第 1 名 · 紫色荣誉奖牌' },
+  { style: 'gold', label: '第 2 名 · 金牌' },
+  { style: 'silver', label: '第 3 名 · 银牌' },
+  { style: 'bronze', label: '第 4 名 · 铜牌' }
+]
 const rankingLabels = { simple: '简单', advanced: '进阶', challenge: '挑战', fixed: '固定目标', moving: '移动目标' }
 
 createApp({
@@ -24,6 +30,7 @@ createApp({
     challengeNotice: '',
     boards: {},
     rankingLabels,
+    medals,
     rankingFilter: '',
     players: [],
     playerQuery: '',
