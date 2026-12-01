@@ -2,6 +2,60 @@ import { DatabaseSync } from 'node:sqlite'
 
 export const attemptLimit = 5
 
+const challengeColumns = `(
+  id INTEGER PRIMARY KEY,
+  event_id INTEGER NOT NULL REFERENCES ranking_events(id),
+  player_id TEXT NOT NULL,
+  name TEXT NOT NULL,
+  avatar INTEGER NOT NULL,
+  difficulty TEXT NOT NULL,
+  status TEXT NOT NULL DEFAULT 'active' CHECK (status IN ('active', 'published', 'skipped')),
+  UNIQUE (event_id, player_id, difficulty)
+)`
+const activeChallengeIndex = `
+  CREATE UNIQUE INDEX IF NOT EXISTS active_challenge
+  ON ranking_challenges(status) WHERE status = 'active'
+`
+
+function migrateChallengeEligibility(db) {
+  const oldUniqueKey = db.prepare(`
+    SELECT 1
+    FROM pragma_index_list('ranking_challenges') AS i
+    JOIN pragma_index_info(i.name) AS c
+    WHERE i."unique" = 1 AND i.partial = 0
+    GROUP BY i.name
+    HAVING COUNT(*) = 2 AND SUM(c.name IN ('event_id', 'player_id')) = 2
+  `)
+  if (!oldUniqueKey.get()) return
+
+  // Preserve challenge IDs so existing attempts still refer to the same challenge.
+  db.exec('PRAGMA foreign_keys = OFF')
+  let began = false
+  try {
+    db.exec('BEGIN IMMEDIATE')
+    began = true
+    if (oldUniqueKey.get()) {
+      db.exec(`
+        CREATE TABLE ranking_challenges_new ${challengeColumns};
+        INSERT INTO ranking_challenges_new (id, event_id, player_id, name, avatar, difficulty, status)
+        SELECT id, event_id, player_id, name, avatar, difficulty, status FROM ranking_challenges;
+        DROP TABLE ranking_challenges;
+        ALTER TABLE ranking_challenges_new RENAME TO ranking_challenges;
+        ${activeChallengeIndex};
+      `)
+      if (db.prepare('PRAGMA foreign_key_check').get()) {
+        throw new Error('排行榜升级后发现无对应挑战的成绩')
+      }
+    }
+    db.exec('COMMIT')
+  } catch (error) {
+    if (began) db.exec('ROLLBACK')
+    throw error
+  } finally {
+    db.exec('PRAGMA foreign_keys = ON')
+  }
+}
+
 export function openChallengeBook(filename = ':memory:') {
   const db = new DatabaseSync(filename)
   db.exec(`
@@ -10,18 +64,8 @@ export function openChallengeBook(filename = ':memory:') {
       started_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
     );
     INSERT INTO ranking_events (id) VALUES (1) ON CONFLICT(id) DO NOTHING;
-    CREATE TABLE IF NOT EXISTS ranking_challenges (
-      id INTEGER PRIMARY KEY,
-      event_id INTEGER NOT NULL REFERENCES ranking_events(id),
-      player_id TEXT NOT NULL,
-      name TEXT NOT NULL,
-      avatar INTEGER NOT NULL,
-      difficulty TEXT NOT NULL,
-      status TEXT NOT NULL DEFAULT 'active' CHECK (status IN ('active', 'published', 'skipped')),
-      UNIQUE (event_id, player_id)
-    );
-    CREATE UNIQUE INDEX IF NOT EXISTS active_challenge
-      ON ranking_challenges(status) WHERE status = 'active';
+    CREATE TABLE IF NOT EXISTS ranking_challenges ${challengeColumns};
+    ${activeChallengeIndex};
     CREATE TABLE IF NOT EXISTS ranking_attempts (
       id INTEGER PRIMARY KEY,
       challenge_id INTEGER NOT NULL REFERENCES ranking_challenges(id),
@@ -30,6 +74,12 @@ export function openChallengeBook(filename = ':memory:') {
       success INTEGER NOT NULL CHECK (success IN (0, 1))
     );
   `)
+  try {
+    migrateChallengeEligibility(db)
+  } catch (error) {
+    db.close()
+    throw error
+  }
   const event = db.prepare('SELECT MAX(id) AS id FROM ranking_events')
   const active = db.prepare(`
     SELECT id, name, difficulty AS "group"
@@ -42,7 +92,7 @@ export function openChallengeBook(filename = ':memory:') {
     INSERT INTO ranking_challenges (event_id, player_id, name, avatar, difficulty)
     SELECT MAX(id), ?, ?, 0, ? FROM ranking_events
     HAVING NOT EXISTS (SELECT 1 FROM ranking_challenges WHERE status = 'active')
-    ON CONFLICT DO NOTHING
+    ON CONFLICT(event_id, player_id, difficulty) DO NOTHING
   `)
   const addAttempt = db.prepare(`
     INSERT INTO ranking_attempts (challenge_id, round_id, error_um, success)

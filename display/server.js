@@ -112,7 +112,7 @@ app.post('/api/local-ranking/start', localJson, jsonBody, (req, res) => {
   const player = players.get(req.body.playerId)
   if (!player) return res.status(400).json({ error: '请选择名单中的玩家' })
   if (!ranking.start(player, snapshot.rankGroup)) {
-    return res.status(409).json({ error: '已有挑战进行中，或该玩家已用完本场机会' })
+    return res.status(409).json({ error: '已有挑战进行中，或该玩家已用完本场该难度的机会' })
   }
   attemptArmed = false
   challengeNotice = ''

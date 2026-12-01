@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { DatabaseSync } from 'node:sqlite'
 import { openChallengeBook } from './challenge.js'
 
 const player = { id: '001', name: '甲', label: '技术部 | 甲 | Alex' }
@@ -10,7 +11,7 @@ function attempt(id, errorUm, group = 'challenge') {
   return { id: String(id), group, errorUm, success: Math.abs(errorUm) < 600 }
 }
 
-test('同场一次正式挑战，五次后只发布绝对偏差最小的成绩', () => {
+test('同场同档一次正式挑战，五次后只发布绝对偏差最小的成绩', () => {
   const book = openChallengeBook()
   assert.equal(book.current(), null)
   assert.equal(book.start(player, 'challenge'), true)
@@ -71,7 +72,7 @@ test('各档独立返回前八名，按绝对偏差升序排列', () => {
   try {
     for (const group of ['advanced', 'challenge']) {
       for (let index = 10; index >= 1; index--) {
-        assert.equal(book.start({ id: group + index, name: group + index }, group), true)
+        assert.equal(book.start({ id: String(index), name: group + index }, group), true)
         const { id } = book.current()
         for (let round = 0; round < 5; round++) {
           const errorUm = (index % 2 ? -1 : 1) * (index + round * 10)
@@ -85,5 +86,73 @@ test('各档独立返回前八名，按绝对偏差升序排列', () => {
     assert.deepEqual(book.top('simple'), [])
   } finally {
     book.close()
+  }
+})
+
+test('升级已有成绩库保留原档成绩和进行中挑战，同一玩家可参加另外两档', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'funfair-challenge-upgrade-'))
+  const file = join(dir, 'legacy.sqlite')
+  let legacy
+  let book
+  try {
+    legacy = new DatabaseSync(file)
+    legacy.exec(`
+      CREATE TABLE ranking_events (
+        id INTEGER PRIMARY KEY,
+        started_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+      );
+      CREATE TABLE ranking_challenges (
+        id INTEGER PRIMARY KEY,
+        event_id INTEGER NOT NULL REFERENCES ranking_events(id),
+        player_id TEXT NOT NULL,
+        name TEXT NOT NULL,
+        avatar INTEGER NOT NULL,
+        difficulty TEXT NOT NULL,
+        status TEXT NOT NULL DEFAULT 'active' CHECK (status IN ('active', 'published', 'skipped')),
+        UNIQUE (event_id, player_id)
+      );
+      CREATE UNIQUE INDEX active_challenge ON ranking_challenges(status) WHERE status = 'active';
+      CREATE TABLE ranking_attempts (
+        id INTEGER PRIMARY KEY,
+        challenge_id INTEGER NOT NULL REFERENCES ranking_challenges(id),
+        round_id TEXT NOT NULL UNIQUE,
+        error_um INTEGER NOT NULL,
+        success INTEGER NOT NULL CHECK (success IN (0, 1))
+      );
+      INSERT INTO ranking_events (id) VALUES (1);
+      INSERT INTO ranking_challenges VALUES (7, 1, '001', '甲', 13, 'simple', 'published'),
+        (9, 1, '002', '乙', 9, 'challenge', 'active');
+      INSERT INTO ranking_attempts (challenge_id, round_id, error_um, success) VALUES
+        (7, 'legacy-1', -31, 1), (7, 'legacy-2', 100, 1), (7, 'legacy-3', 200, 1),
+        (7, 'legacy-4', 300, 1), (7, 'legacy-5', 400, 1), (9, 'legacy-6', 510, 1);
+    `)
+    legacy.close()
+    legacy = undefined
+
+    book = openChallengeBook(file)
+    assert.deepEqual(book.top('simple'), [{ name: '甲', errorUm: -31, success: true }])
+    assert.equal(book.current().id, 9)
+    assert.equal(book.current().attempts.length, 1)
+    assert.equal(book.start(player, 'advanced'), false)
+    for (let i = 0; i < 4; i++) assert.equal(book.addAttempt(9, attempt('resumed-' + i, 500)), true)
+    assert.equal(book.finish(9, false), true)
+    assert.equal(book.start(player, 'simple'), false)
+    for (const group of ['advanced', 'challenge']) {
+      assert.equal(book.start(player, group), true)
+      const { id } = book.current()
+      for (let i = 0; i < 5; i++) {
+        assert.equal(book.addAttempt(id, attempt(group + i, 100 + i, group)), true)
+      }
+      assert.equal(book.finish(id, true), true)
+      assert.deepEqual(book.top(group), [{ name: player.label, errorUm: 100, success: true }])
+      assert.equal(book.start(player, group), false)
+    }
+    book.close()
+    book = openChallengeBook(file)
+    assert.deepEqual(['simple', 'advanced', 'challenge'].map(group => book.top(group).length), [1, 1, 1])
+  } finally {
+    legacy?.close()
+    book?.close()
+    rmSync(dir, { recursive: true, force: true })
   }
 })

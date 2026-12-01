@@ -162,7 +162,7 @@
     </template>
 
     <template v-else>
-      <p v-if="canStartChallenge">当前难度为{{ rankingLabels[f?.rankGroup] }}。选人后按实体复位，从下一轮开始计次。</p>
+      <p v-if="canStartChallenge">当前难度为{{ rankingLabels[f?.rankGroup] }}。每人本场每档各 5 次。选人后按实体复位开始。</p>
       <p v-else-if="queuedDifficultyLabel">难度待生效。请先按复位应用新难度，再暂停停稳后选人。</p>
       <p v-else>请先暂停并等待夹爪停稳出成绩，再开始正式挑战。</p>
       <form class="record-form" @submit.prevent="startChallenge">
