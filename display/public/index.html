@@ -94,7 +94,6 @@
         <ol v-if="leaders.length" class="ranking-list">
           <li v-for="(entry, index) in leaders" :key="index">
             <span class="ranking-place">{{ index + 1 }}</span>
-            <span class="ranking-avatar" :style="avatarStyle(entry.avatar)" aria-hidden="true"></span>
             <b class="ranking-name" :title="entry.name">{{ entry.name }}</b>
             <span class="ranking-error">{{ mm(Math.abs(entry.errorUm)) }} <small>mm</small></span>
           </li>

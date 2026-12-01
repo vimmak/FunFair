@@ -1,4 +1,3 @@
-import { createHash } from 'node:crypto'
 import { DatabaseSync } from 'node:sqlite'
 
 export const attemptLimit = 5
@@ -33,7 +32,7 @@ export function openChallengeBook(filename = ':memory:') {
   `)
   const event = db.prepare('SELECT MAX(id) AS id FROM ranking_events')
   const active = db.prepare(`
-    SELECT id, name, avatar, difficulty AS "group"
+    SELECT id, name, difficulty AS "group"
     FROM ranking_challenges WHERE status = 'active'
   `)
   const attempts = db.prepare(`
@@ -41,7 +40,7 @@ export function openChallengeBook(filename = ':memory:') {
   `)
   const start = db.prepare(`
     INSERT INTO ranking_challenges (event_id, player_id, name, avatar, difficulty)
-    SELECT MAX(id), ?, ?, ?, ? FROM ranking_events
+    SELECT MAX(id), ?, ?, 0, ? FROM ranking_events
     HAVING NOT EXISTS (SELECT 1 FROM ranking_challenges WHERE status = 'active')
     ON CONFLICT DO NOTHING
   `)
@@ -62,12 +61,12 @@ export function openChallengeBook(filename = ':memory:') {
   `)
   const top = db.prepare(`
     WITH best AS (
-      SELECT c.id AS challenge_id, c.name, c.avatar, a.id, a.error_um, a.success,
+      SELECT c.id AS challenge_id, c.name, a.id, a.error_um, a.success,
              ROW_NUMBER() OVER (PARTITION BY c.id ORDER BY ABS(a.error_um), a.id) AS attempt
       FROM ranking_challenges c JOIN ranking_attempts a ON a.challenge_id = c.id
       WHERE c.event_id = ? AND c.difficulty = ? AND c.status = 'published'
     )
-    SELECT name, avatar, error_um AS errorUm, success
+    SELECT name, error_um AS errorUm, success
     FROM best WHERE attempt = 1 ORDER BY ABS(error_um), id LIMIT 5
   `)
   const score = row => ({ ...row, success: Boolean(row.success) })
@@ -83,8 +82,8 @@ export function openChallengeBook(filename = ':memory:') {
       return { ...session, attempts: results, bestIndex }
     },
     start(player, group) {
-      const avatar = createHash('sha256').update(player.id).digest()[0] % 16
-      return start.run(player.id, player.label ?? player.name, avatar, group).changes === 1
+      // The former avatar column is still required by existing databases.
+      return start.run(player.id, player.label ?? player.name, group).changes === 1
     },
     addAttempt(id, round) {
       return addAttempt.run(round.id, round.errorUm, Number(round.success), id, round.group, attemptLimit).changes === 1

@@ -114,9 +114,6 @@ createApp({
     mm(value) { return Number.isFinite(value) ? (value / 1000).toFixed(3) : '—' },
     signed(value) { return (value > 0 ? '+' : '') + this.mm(value) },
     hex(value) { return Number.isFinite(value) ? '0x' + value.toString(16).padStart(4, '0').toUpperCase() : '—' },
-    avatarStyle(index) {
-      return { backgroundPosition: `${(index % 4) * 100 / 3}% ${Math.floor(index / 4) * 100 / 3}%` }
-    },
     async refreshRanking() {
       try {
         const response = await fetch('/api/local-ranking')

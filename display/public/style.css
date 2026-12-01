@@ -431,15 +431,6 @@ small { color: var(--muted); font: 600 max(12px, .34em) var(--number-font); }
 }
 .challenge-progress b { color: var(--brand-navy); }
 .challenge-progress strong { color: var(--hit); }
-.ranking-list li { grid-template-columns: auto auto minmax(0, 1fr) auto; }
-.ranking-avatar {
-  align-self: center;
-  width: max(20px, 1.5cqw);
-  aspect-ratio: 1;
-  border-radius: 25%;
-  background-image: url('/avatars.png');
-  background-size: 400% 400%;
-}
 .ranking-dialog { overflow-wrap: anywhere; }
 .ranking-actions, .ranking-admin { display: flex; flex-wrap: wrap; gap: 8px; }
 .ranking-admin { border-top: 1px solid var(--line); margin-top: 1em; padding-top: 1em; }
