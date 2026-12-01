@@ -53,3 +53,10 @@ V1 保留固定目标。V2 由 PLC 在夹紧与张开坐标之间往返移动目
 | 挑战 | 2.0–3.8 s | 60% |
 
 在本机网页按 **Alt + Shift + D** 打开工作人员菜单。保存只写请求，按实体 Reset 并进入下一轮后才应用。用暂停中的一轮验证旧容差继续判分，随后按 Reset，确认当前难度和容差一起更新。浏览器只从本机同源入口请求写入。Modbus 保持寄存器允许网络内客户端写入，应让 PLC 的 TCP 502 只对可信控制网段开放。
+
+
+### 排查请求写入后难度未生效
+
+如果 `Registers[26] = 3` 而 `Registers[27] = 0`，先看 `FB_FunFairTarget_DB.ActiveMode` 和 `ActiveTolerance_um`。旧版目标块只在 `FirstScan` 初始化。CPU 在 RUN 中新增或重新初始化该实例 DB 后，如果未收到首扫脉冲，游戏可能因容差为 0 而停在 `State = 900`、`FaultCode = 16#0002`。新版目标块在模式尚未初始化时也会输出基础容差。仍应把 `FirstScan` 接到 CPU 的实际首扫位。
+
+准备状态应能看到正的基础容差。确保 Pause 已松开，再按实体 Reset，确认游戏进入 `State = 30` 或后续运行状态。目标块读取上一个扫描的游戏状态，下一扫描应应用请求。若目标实例的 `ActiveDifficulty` 已为 3 而 `Registers[27]` 仍为 0，检查显示实例的 `ActiveDifficulty` 连线和在线程序版本，并确认 `Registers[1] = 4`、`Registers[2]` 心跳在更新。

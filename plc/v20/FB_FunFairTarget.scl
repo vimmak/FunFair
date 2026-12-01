@@ -36,7 +36,8 @@ VERSION : 1.0
       Progress : LReal;
    END_VAR
 BEGIN
-   IF #FirstScan THEN
+   // A newly loaded instance can start while the CPU is already in RUN.
+   IF #FirstScan OR (#ActiveMode = W#16#0000) THEN
       #ActiveMode := W#16#0001;
       #ActiveDifficulty := W#16#0000;
       #ActiveTolerance_um := #BaseTolerance_um;
@@ -51,6 +52,11 @@ BEGIN
    #RandomState := (25173 * #RandomState + 13849) MOD 65536;
    #CanRun := NOT #FirstScan
       AND ((#GameState = 30) OR (#GameState = 40) OR (#GameState = 50));
+   // Allow a corrected base tolerance to reach Game before it accepts a Reset.
+   IF ((#GameState = 0) OR (#GameState = 10) OR (#GameState = 900))
+      AND (#ActiveTolerance_um <= 0) THEN
+      #ActiveTolerance_um := #BaseTolerance_um;
+   END_IF;
    IF #CanRun AND NOT #WasInRound THEN
       #RequestedDifficulty := #ActiveDifficulty;
       IF (#DifficultyRequest >= W#16#0001) AND (#DifficultyRequest <= W#16#0003) THEN

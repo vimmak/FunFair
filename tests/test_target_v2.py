@@ -71,3 +71,29 @@ class MovingTarget(unittest.TestCase):
                 self.assertEqual(frame['ActiveTolerance_um'], tolerance)
                 self.scan(GameState=30)
                 self.assertEqual(frame['ActiveDifficulty'], level)
+
+    def test_reset_starts_challenge_without_initial_first_scan_pulse(self):
+        # Same execution order as OB1: Target reads the previous Game state.
+        self.target = ScanModel('FB_FunFairTarget')
+        game = ScanModel('FB_StopGameV20')
+        game.v.update(MotionPermit=True, DataValid=True, Ready=True, FieldbusControl=True,
+                      ClosePosition_um=1000, OpenPosition_um=22000, Velocity_um_s=5000)
+        self.target.v.update(ClosePosition_um=1000, OpenPosition_um=22000, FixedTarget_um=13000,
+                             DifficultyRequest=3, BaseTolerance_um=1000)
+
+        def cycle(reset=False):
+            target = self.scan(GameState=game.v['State'])
+            game.scan(ResetButton=reset, TargetPosition_um=target['Target_um'],
+                      Tolerance_um=target['ActiveTolerance_um'])
+            return target
+
+        target = cycle()
+        self.assertEqual((game.v['State'], game.v['FaultCode']), (10, 0))
+        self.assertEqual((target['ActiveMode'], target['ActiveTolerance_um']), (1, 1000))
+        cycle(reset=True)
+        self.assertEqual(game.v['State'], 30)
+        cycle()
+        self.assertEqual((target['ActiveDifficulty'], target['ActiveTolerance_um']), (3, 600))
+        for _ in range(12):
+            cycle()
+        self.assertTrue(game.v['MoveAbsolute'])
