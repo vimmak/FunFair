@@ -3,3 +3,5 @@ __pycache__/
 
 display/node_modules/
 display/data/
+
+display/players.csv

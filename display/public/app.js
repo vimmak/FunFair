@@ -3,6 +3,7 @@ import { createApp } from '/vue.js'
 const runningStates = [30, 40, 50]
 const stoppingStates = [55, 60, 70]
 const difficultyLabels = { 1: '简单', 2: '进阶', 3: '挑战' }
+const rankingLabels = { simple: '简单', advanced: '进阶', challenge: '挑战', fixed: '固定目标', moving: '移动目标' }
 
 createApp({
   data: () => ({
@@ -16,7 +17,19 @@ createApp({
     difficultyLabels,
     difficultySelection: 1,
     difficultyBusy: false,
-    difficultyMessage: ''
+    difficultyMessage: '',
+    rankingEnabled: false,
+    eventId: null,
+    challenge: null,
+    challengeNotice: '',
+    boards: {},
+    rankingLabels,
+    rankingFilter: '',
+    players: [],
+    playerQuery: '',
+    selectedPlayer: '',
+    recording: false,
+    recordingMessage: ''
   }),
   computed: {
     frame() { return this.online ? this.f : null },
@@ -41,6 +54,17 @@ createApp({
       const { difficultyRequest, activeDifficulty } = this.frame ?? {}
       return difficultyRequest !== activeDifficulty ? difficultyLabels[difficultyRequest] : undefined
     },
+    attemptsDone() { return this.challenge?.attempts.length ?? 0 },
+    bestAttempt() { return this.challenge?.attempts[this.challenge.bestIndex] },
+    reviewReady() { return this.attemptsDone === 5 },
+    canStartChallenge() { return this.frame?.state === 80 && this.outcome && !this.queuedDifficultyLabel },
+    shownGroup() { return this.rankingFilter || this.f?.rankGroup || 'simple' },
+    leaders() { return this.boards[this.shownGroup] ?? [] },
+    matchingPlayers() {
+      const query = this.playerQuery.trim().toLowerCase()
+      return this.players.filter(({ id, name, label }) =>
+        id.toLowerCase().includes(query) || (label ?? name).toLowerCase().includes(query)).slice(0, 40)
+    },
     canFullscreen() { return document.fullscreenEnabled === true },
     tone() {
       if (!this.online) return 'offline'
@@ -60,7 +84,11 @@ createApp({
     hint() {
       if (!this.online) return this.reason || '等待现场数据'
       if (this.faulted) return '请查看设备状态和诊断码'
-      if (this.outcome) return '按下复位按钮，继续挑战'
+      if (this.reviewReady) return '5 次已完成，请工作人员确认最佳成绩'
+      if (this.outcome) {
+        if (this.challenge && this.attemptsDone === 0) return '按下复位按钮，开始第 1 次正式挑战'
+        return '按下复位按钮，继续挑战'
+      }
       if (this.stopping) return '停稳后显示本轮成绩'
       if (this.frame.state === 10) return '按下复位按钮，开始挑战'
       if (this.frame.state === 0) return '等待 PLC 获取有效反馈'
@@ -86,9 +114,79 @@ createApp({
     mm(value) { return Number.isFinite(value) ? (value / 1000).toFixed(3) : '—' },
     signed(value) { return (value > 0 ? '+' : '') + this.mm(value) },
     hex(value) { return Number.isFinite(value) ? '0x' + value.toString(16).padStart(4, '0').toUpperCase() : '—' },
+    avatarStyle(index) {
+      return { backgroundPosition: `${(index % 4) * 100 / 3}% ${Math.floor(index / 4) * 100 / 3}%` }
+    },
+    async refreshRanking() {
+      try {
+        const response = await fetch('/api/local-ranking')
+        if (!response.ok) throw new Error('榜单读取失败')
+        const { enabled, boards, eventId, challenge, challengeNotice } = await response.json()
+        this.rankingEnabled = enabled
+        this.boards = boards
+        this.eventId = eventId
+        this.challenge = challenge
+        this.challengeNotice = challengeNotice
+      } catch (error) {
+        this.recordingMessage = error.message
+      }
+    },
+    async openRanking() {
+      const dialog = this.$refs.rankingDialog
+      if (!this.rankingEnabled || dialog.open || this.$refs.difficultyDialog.open) return
+      this.recordingMessage = ''
+      this.playerQuery = ''
+      this.selectedPlayer = ''
+      dialog.showModal()
+      try {
+        const response = await fetch('/api/local-ranking/players')
+        if (!response.ok) throw new Error('名单读取失败')
+        this.players = await response.json()
+      } catch (error) {
+        this.recordingMessage = error.message
+      }
+    },
+    startChallenge() {
+      if (!this.selectedPlayer || !this.canStartChallenge) return
+      return this.sendRankingAction('start', { playerId: this.selectedPlayer, eventId: this.eventId }, '已选人。按实体复位开始第 1 次。', true)
+    },
+    finishChallenge(publish) {
+      if (!this.reviewReady) return
+      const message = publish ? '最佳成绩已录入。' : '本组结束，已回到自由试玩。'
+      return this.sendRankingAction('finish', { challengeId: this.challenge.id, publish }, message)
+    },
+    startNewEvent() {
+      if (this.challenge || this.recording) return
+      if (!window.confirm('开始新场次？当前榜单将归档，每位玩家恢复 5 次机会。')) return
+      return this.sendRankingAction('new-event', { eventId: this.eventId }, '已开始新场次。')
+    },
+    async sendRankingAction(action, body, message, close = false) {
+      if (this.recording) return
+      this.recording = true
+      this.recordingMessage = ''
+      try {
+        const response = await fetch('/api/local-ranking/' + action, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(body)
+        })
+        if (!response.ok) {
+          const result = await response.json().catch(() => ({}))
+          throw new Error(result.error ?? '排行榜操作失败')
+        }
+        await this.refreshRanking()
+        this.selectedPlayer = ''
+        this.recordingMessage = message
+        if (close) this.$refs.rankingDialog.close()
+      } catch (error) {
+        this.recordingMessage = error.message
+      } finally {
+        this.recording = false
+      }
+    },
     openDifficulty() {
       const dialog = this.$refs.difficultyDialog
-      if (dialog.open) return
+      if (dialog.open || this.$refs.rankingDialog.open) return
       this.difficultySelection = this.frame?.difficultyRequest ?? this.frame?.activeDifficulty ?? 1
       this.difficultyMessage = ''
       dialog.showModal()
@@ -128,12 +226,19 @@ createApp({
   mounted() {
     document.addEventListener('fullscreenchange', () => { this.full = !!document.fullscreenElement })
     document.addEventListener('keydown', event => {
-      if (event.altKey && event.shiftKey && event.code === 'KeyD' && !event.repeat) {
+      if (!event.altKey || !event.shiftKey || event.repeat) return
+      if (event.code === 'KeyD') {
         event.preventDefault()
         this.openDifficulty()
       }
+      if (event.code === 'KeyR' && this.rankingEnabled) {
+        event.preventDefault()
+        this.openRanking()
+      }
     })
     const events = new EventSource('/events')
+    events.onopen = () => this.refreshRanking()
+    events.addEventListener('leaderboard', () => this.refreshRanking())
     events.onmessage = ({ data }) => {
       const frame = JSON.parse(data)
       this.received = Date.now()

@@ -26,54 +26,82 @@
       </div>
     </div>
 
-    <section class="game" :data-tone="tone" aria-labelledby="game-status">
-      <div class="game-header">
-        <div class="prompt">
-          <h2 id="game-status">{{ title }}</h2>
-          <p>{{ hint }}</p>
+    <div class="game-layout" :class="{ 'with-ranking': rankingEnabled }">
+      <section class="game" :data-tone="tone" aria-labelledby="game-status">
+        <div class="game-header">
+          <div class="prompt">
+            <h2 id="game-status">{{ title }}</h2>
+            <p>{{ hint }}</p>
+          </div>
+          <div class="position">
+            <span class="label">夹爪位置</span>
+            <strong>{{ mm(frame?.actual) }} <small>mm</small></strong>
+          </div>
         </div>
-        <div class="position">
-          <span class="label">夹爪位置</span>
-          <strong>{{ mm(frame?.actual) }} <small>mm</small></strong>
-        </div>
-      </div>
-      <p class="sr-only" role="status">{{ announcement }}</p>
-
-      <figure class="track" aria-label="夹爪开合轨道">
-        <figcaption class="legend">
-          <span class="pointer-key">夹爪指针</span>
-          <span class="window-key">目标窗口</span>
-        </figcaption>
-        <div class="track-plot" aria-hidden="true">
-          <div class="track-lane"></div>
-          <div class="track-ticks"></div>
-          <template v-if="frame">
-            <div class="target-window" :style="{ left: band.left + '%', width: band.width + '%' }"></div>
-            <div class="target-center" :style="{ left: band.center + '%' }"></div>
-            <div class="track-pointer" :style="{ left: pointer + '%' }"></div>
+        <p class="sr-only" role="status">{{ announcement }}</p>
+        <div v-if="rankingEnabled" class="challenge-progress">
+          <template v-if="challenge">
+            <b>{{ challenge.name }}</b>
+            <span>{{ rankingLabels[challenge.group] }} · 已完成 {{ attemptsDone }} / 5 次</span>
+            <strong v-if="bestAttempt">当前最佳 {{ signed(bestAttempt.errorUm) }} mm（第 {{ challenge.bestIndex + 1 }} 次）</strong>
+            <span v-if="challengeNotice" role="status">{{ challengeNotice }}</span>
           </template>
+          <span v-else>自由试玩 · 成绩不入榜</span>
         </div>
-        <div class="track-ends">
-          <span>夹紧 <b>{{ mm(frame?.close) }} mm</b></span>
-          <span>张开 <b>{{ mm(frame?.open) }} mm</b></span>
-        </div>
-      </figure>
 
-      <dl class="metrics">
-        <div>
-          <dt>目标位置</dt>
-          <dd>{{ mm(frame?.target) }} <small>mm</small></dd>
-        </div>
-        <div>
-          <dt>判定容差</dt>
-          <dd>{{ frame ? '±' + mm(frame.tolerance) : '—' }} <small>mm</small></dd>
-        </div>
-        <div>
-          <dt>{{ outcome ? '停位偏差' : '实时偏差' }}</dt>
-          <dd>{{ signed(frame?.error) }} <small>mm</small></dd>
-        </div>
-      </dl>
-    </section>
+        <figure class="track" aria-label="夹爪开合轨道">
+          <figcaption class="legend">
+            <span class="pointer-key">夹爪指针</span>
+            <span class="window-key">目标窗口</span>
+          </figcaption>
+          <div class="track-plot" aria-hidden="true">
+            <div class="track-lane"></div>
+            <div class="track-ticks"></div>
+            <template v-if="frame">
+              <div class="target-window" :style="{ left: band.left + '%', width: band.width + '%' }"></div>
+              <div class="target-center" :style="{ left: band.center + '%' }"></div>
+              <div class="track-pointer" :style="{ left: pointer + '%' }"></div>
+            </template>
+          </div>
+          <div class="track-ends">
+            <span>夹紧 <b>{{ mm(frame?.close) }} mm</b></span>
+            <span>张开 <b>{{ mm(frame?.open) }} mm</b></span>
+          </div>
+        </figure>
+
+        <dl class="metrics">
+          <div>
+            <dt>目标位置</dt>
+            <dd>{{ mm(frame?.target) }} <small>mm</small></dd>
+          </div>
+          <div>
+            <dt>判定容差</dt>
+            <dd>{{ frame ? '±' + mm(frame.tolerance) : '—' }} <small>mm</small></dd>
+          </div>
+          <div>
+            <dt>{{ outcome ? '停位偏差' : '实时偏差' }}</dt>
+            <dd>{{ signed(frame?.error) }} <small>mm</small></dd>
+          </div>
+        </dl>
+      </section>
+      <aside v-if="rankingEnabled" class="ranking" aria-labelledby="ranking-title">
+        <h2 id="ranking-title">成绩排行榜</h2>
+        <label class="sr-only" for="ranking-group">榜单档位</label>
+        <select id="ranking-group" v-model="rankingFilter">
+          <option value="">当前档 · {{ rankingLabels[f?.rankGroup || 'simple'] }}</option>
+          <option v-for="(label, group) in rankingLabels" :key="group" :value="group">{{ label }}</option>
+        </select>
+        <ol v-if="leaders.length" class="ranking-list">
+          <li v-for="(entry, index) in leaders" :key="index">
+            <span class="ranking-place">{{ index + 1 }}</span>
+            <span class="ranking-avatar" :style="avatarStyle(entry.avatar)" aria-hidden="true"></span>
+            <b class="ranking-name" :title="entry.name">{{ entry.name }}</b>
+            <span class="ranking-error">{{ mm(Math.abs(entry.errorUm)) }} <small>mm</small></span>
+          </li>
+        </ol>
+        <p v-else class="ranking-empty">暂无成绩</p>
+      </aside>
+    </div>
 
     <footer class="footer">
       <div class="recent-score">
@@ -106,6 +134,50 @@
     </form>
     <p v-if="difficultyMessage" role="status">{{ difficultyMessage }}</p>
     <form method="dialog"><button type="submit">关闭</button></form>
+  </dialog>
+  <dialog ref="rankingDialog" class="difficulty-dialog ranking-dialog" aria-labelledby="record-title">
+    <h2 id="record-title">工作人员菜单</h2>
+    <p v-if="eventId">第 {{ eventId }} 场</p>
+
+    <template v-if="challenge">
+      <p><b>{{ challenge.name }}</b> · {{ rankingLabels[challenge.group] }} · 已完成 {{ attemptsDone }} / 5 次</p>
+      <ol v-if="attemptsDone" class="attempt-list">
+        <li v-for="(attempt, index) in challenge.attempts" :key="index">
+          {{ signed(attempt.errorUm) }} mm · {{ attempt.success ? '命中' : '未命中' }}
+          <strong v-if="index === challenge.bestIndex">最佳</strong>
+        </li>
+      </ol>
+      <p v-if="challengeNotice" role="status">{{ challengeNotice }}</p>
+      <div v-if="reviewReady" class="ranking-actions">
+        <button type="button" :disabled="recording" @click="finishChallenge(true)">录入最佳成绩</button>
+        <button type="button" :disabled="recording" @click="finishChallenge(false)">不录入</button>
+      </div>
+      <p v-else>按实体复位继续，停稳后自动记下一次。</p>
+    </template>
+
+    <template v-else>
+      <p v-if="canStartChallenge">当前难度为{{ rankingLabels[f?.rankGroup] }}。选人后按实体复位，从下一轮开始计次。</p>
+      <p v-else-if="queuedDifficultyLabel">难度待生效。请先按复位应用新难度，再暂停停稳后选人。</p>
+      <p v-else>请先暂停并等待夹爪停稳出成绩，再开始正式挑战。</p>
+      <form class="record-form" @submit.prevent="startChallenge">
+        <label for="player-query">按姓名、英文名、部门或 ID 查找</label>
+        <input id="player-query" type="search" v-model="playerQuery" @input="selectedPlayer = ''" autofocus>
+        <label for="player-select">名单中的玩家</label>
+        <select id="player-select" v-model="selectedPlayer">
+          <option value="" disabled>{{ matchingPlayers.length ? '请选择' : '没有匹配的玩家' }}</option>
+          <option v-for="player in matchingPlayers" :key="player.id" :value="player.id">
+            {{ player.label ?? player.name }} · {{ player.id }}
+          </option>
+        </select>
+        <button type="submit" :disabled="!selectedPlayer || !canStartChallenge || recording">开始正式挑战</button>
+      </form>
+    </template>
+
+    <p v-if="recordingMessage" role="status">{{ recordingMessage }}</p>
+    <div class="ranking-admin">
+      <form method="dialog"><button type="submit">关闭</button></form>
+      <button type="button" :disabled="!!challenge || recording || !eventId" @click="startNewEvent">开始新场次</button>
+    </div>
   </dialog>
 </main>
 <script type="module" src="/app.js"></script>
