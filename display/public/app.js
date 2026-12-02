@@ -269,7 +269,7 @@ createApp({
         event.preventDefault()
         this.openDifficulty()
       }
-      if (event.code === 'KeyR' && this.rankingEnabled) {
+      if (event.code === 'KeyF' && this.rankingEnabled) {
         event.preventDefault()
         this.openRanking()
       }
