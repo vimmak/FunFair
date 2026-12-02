@@ -37,8 +37,8 @@
 }
 
 .winter-lights {
-  --loop-width: clamp(11px, 2.25cqw, 58px);
-  --loop-height: clamp(10px, 1.6cqw, 42px);
+  --loop-width: clamp(9px, 1.45cqw, 38px);
+  --loop-height: clamp(10px, 1.45cqw, 38px);
   --rule-middle: calc((var(--rule-lower) + var(--rule-upper)) / 2);
   --rule-center: calc(var(--rule-width) / 2);
   position: absolute;
@@ -49,7 +49,8 @@
   content: "";
   position: absolute;
   inset: 0;
-  background: #6595a2;
+  background: #759ca8;
+  opacity: .72;
   clip-path: polygon(
     calc(var(--rule-start) - 10%) calc(var(--rule-lower) - 2px), var(--rule-start) calc(var(--rule-lower) - 2px),
     var(--rule-end) calc(var(--rule-upper) - 2px), calc(var(--rule-end) + 15%) calc(var(--rule-upper) - 2px),
@@ -82,35 +83,52 @@
   content: "";
   position: absolute;
   inset: 0;
-  border: max(1px, .09cqw) solid #6595a2;
+  border: max(1px, .09cqw) solid #79a5ae;
   border-radius: 50%;
   transform: rotate(var(--wire-angle)) scaleX(.58);
 }
+.winter-lights i::before { opacity: .55; }
 .winter-lights i::after {
   z-index: 2;
-  border-color: #b1ccd0;
-  clip-path: inset(0 0 0 48%);
+  border-color: #aed0d2;
+  clip-path: inset(0 0 0 52%);
 }
 .winter-lights b {
+  --light: #ffcd73;
+  --light-core: #fff8e5;
   position: absolute;
   z-index: 2;
-  top: 82%;
-  left: 58%;
-  width: clamp(4px, .5cqw, 13px);
-  height: clamp(6px, .74cqw, 19px);
+  top: 78%;
+  left: 57%;
+  width: clamp(5px, .65cqw, 17px);
+  height: clamp(7px, .85cqw, 22px);
   border-radius: 35% 35% 55% 55%;
-  color: #ffe29b;
-  background: currentColor;
-  box-shadow: 0 0 clamp(5px, .52cqw, 14px) currentColor;
+  background: radial-gradient(ellipse at 45% 62%, #fffefd 10%, var(--light-core) 35%, var(--light) 80%);
+  box-shadow:
+    0 0 clamp(3px, .30cqw, 8px) var(--light),
+    0 0 clamp(8px, .78cqw, 20px) color-mix(in srgb, var(--light) 64%, transparent),
+    0 0 clamp(14px, 1.36cqw, 35px) color-mix(in srgb, var(--light) 32%, transparent);
   transform: rotate(-16deg);
 }
-.winter-lights i:nth-child(even) b {
-  top: auto;
-  bottom: 81%;
+.winter-lights b::before {
+  content: "";
+  position: absolute;
+  top: -28%;
   left: 22%;
-  color: #c4f3ff;
+  width: 56%;
+  height: 32%;
+  border-radius: 1px 1px 0 0;
+  background: linear-gradient(90deg, #658995, #b9ccd0 58%, #658995);
+}
+.winter-lights i:nth-child(even) b {
+  --light: #a8eaff;
+  top: auto;
+  bottom: 76%;
+  left: 13%;
   transform: rotate(164deg);
 }
+.winter-lights i:nth-child(3) b { --light: #ff8275; --light-core: #ffcebd; }
+.winter-lights i:nth-child(6) b { --light: #83e5ad; --light-core: #d3f5d3; }
 
 .winter-snow {
   position: absolute;
