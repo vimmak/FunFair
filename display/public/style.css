@@ -116,8 +116,24 @@ button {
 }
 button:hover { background: #005382; }
 button:focus-visible { outline: 3px solid var(--brand-navy); outline-offset: 4px; }
-.language-toggle { min-width: 5.2em; color: var(--brand-navy); background: var(--surface); border-color: var(--line); }
-.language-toggle:hover { background: #e4f2f9; }
+.language-switch {
+  display: inline-grid;
+  grid-template-columns: repeat(2, minmax(44px, 2.65em));
+  gap: 2px;
+  padding: 2px;
+  border: 1px solid var(--line);
+  border-radius: .45em;
+  background: var(--surface);
+}
+.language-switch button {
+  padding: .27em .35em;
+  color: var(--brand-navy);
+  background: transparent;
+  letter-spacing: .04em;
+}
+.language-switch button:hover { background: #e4f2f9; }
+.language-switch button[aria-pressed="true"] { color: var(--surface); background: var(--brand-navy); }
+.language-switch button:focus-visible { position: relative; z-index: 1; outline-offset: 1px; }
 .fullscreen-icon {
   width: .88em;
   height: .88em;

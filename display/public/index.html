@@ -32,9 +32,10 @@
       <div class="controls">
         <span class="mode" v-if="modeLabel">{{ activeDifficultyLabel ? activeDifficultyLabel + ' · ' + modeLabel : modeLabel }}</span>
         <span class="connection" :class="{connected: online}">{{ connectionLabel }}</span>
-        <button type="button" class="language-toggle" :lang="language === 'en' ? 'zh-CN' : 'en'" @click="toggleLanguage">
-          {{ language === 'en' ? '中文' : 'English' }}
-        </button>
+        <div class="language-switch" role="group" :aria-label="t('language')">
+          <button type="button" lang="zh-CN" aria-label="CN · 中文" :aria-pressed="language === 'zh-CN'" @click="selectLanguage('zh-CN')">CN</button>
+          <button type="button" lang="en" aria-label="EN · English" :aria-pressed="language === 'en'" @click="selectLanguage('en')">EN</button>
+        </div>
         <button type="button" v-if="canFullscreen" @click="fullscreen">
           <span class="fullscreen-icon" aria-hidden="true"></span>
           {{ t(full ? 'exitFullscreen' : 'fullscreen') }}

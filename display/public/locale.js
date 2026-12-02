@@ -2,6 +2,7 @@ export const languageKey = 'funfair-language'
 
 const messages = {
   pageTitle: ['冬日停位挑战', 'Winter Stop Challenge'],
+  language: ['界面语言', 'Display language'],
   fullscreen: ['全屏', 'Full screen'], exitFullscreen: ['退出全屏', 'Exit full screen'],
   fullscreenError: ['无法切换全屏', 'Full screen is unavailable.'],
   plcOffline: ['PLC 离线', 'PLC offline'], plcOnline: ['PLC 在线', 'PLC online'], demo: ['演示模式', 'Demo mode'],

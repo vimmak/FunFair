@@ -11,7 +11,8 @@
   right: -7%;
   width: 34%;
   aspect-ratio: 1.68;
-  transform: rotate(9deg);
+  transform-origin: 45% 78%;
+  transform: rotate(15deg);
   filter: drop-shadow(0 2px 2px #00264280);
   pointer-events: none;
 }

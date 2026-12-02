@@ -141,9 +141,9 @@ createApp({
   },
   methods: {
     t(key, values) { return translate(this.language, key, values) },
-    toggleLanguage() {
-      this.language = this.language === 'en' ? 'zh-CN' : 'en'
-      try { localStorage.setItem(languageKey, this.language) } catch { /* Browser storage is optional. */ }
+    selectLanguage(language) {
+      this.language = language
+      try { localStorage.setItem(languageKey, language) } catch { /* Browser storage is optional. */ }
     },
     positionPercent(value) {
       const { close, open } = this.frame
