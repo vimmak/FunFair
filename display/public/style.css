@@ -494,7 +494,7 @@ small { color: var(--muted); font: 600 max(12px, .34em) var(--number-font); }
 .challenge-progress b { color: var(--brand-navy); }
 .challenge-progress strong { color: var(--hit); }
 .ranking-dialog { overflow-wrap: anywhere; }
-.ranking-actions, .ranking-admin { display: flex; flex-wrap: wrap; gap: 8px; }
+.ranking-admin { display: flex; flex-wrap: wrap; gap: 8px; }
 .ranking-admin { border-top: 1px solid var(--line); margin-top: 1em; padding-top: 1em; }
 .attempt-list li { padding: .2em 0; }
 .attempt-list strong { margin-left: .4em; color: var(--hit); }

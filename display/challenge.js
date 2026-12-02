@@ -76,6 +76,19 @@ export function openChallengeBook(filename = ':memory:') {
   `)
   try {
     migrateChallengeEligibility(db)
+    db.exec(`
+      CREATE TRIGGER IF NOT EXISTS publish_completed_challenge
+      AFTER INSERT ON ranking_attempts
+      BEGIN
+        UPDATE ranking_challenges SET status = 'published'
+        WHERE id = NEW.challenge_id AND status = 'active'
+          AND (SELECT COUNT(*) FROM ranking_attempts WHERE challenge_id = NEW.challenge_id) = ${attemptLimit};
+      END;
+
+      UPDATE ranking_challenges SET status = 'published'
+      WHERE status = 'active'
+        AND (SELECT COUNT(*) FROM ranking_attempts WHERE challenge_id = ranking_challenges.id) = ${attemptLimit};
+    `)
   } catch (error) {
     db.close()
     throw error
@@ -100,10 +113,13 @@ export function openChallengeBook(filename = ':memory:') {
       AND (SELECT COUNT(*) FROM ranking_attempts WHERE challenge_id = ranking_challenges.id) < ?
     ON CONFLICT(round_id) DO NOTHING
   `)
-  const finish = db.prepare(`
-    UPDATE ranking_challenges SET status = ?
-    WHERE id = ? AND status = 'active'
-      AND (SELECT COUNT(*) FROM ranking_attempts WHERE challenge_id = ranking_challenges.id) = ?
+  const latest = db.prepare(`
+    SELECT c.name, c.difficulty AS "group", a.error_um AS errorUm
+    FROM ranking_challenges c JOIN ranking_attempts a ON a.id = (
+      SELECT id FROM ranking_attempts WHERE challenge_id = c.id ORDER BY ABS(error_um), id LIMIT 1
+    )
+    WHERE c.event_id = ? AND c.status = 'published'
+    ORDER BY c.id DESC LIMIT 1
   `)
   const newEvent = db.prepare(`
     INSERT INTO ranking_events (started_at) SELECT CURRENT_TIMESTAMP
@@ -138,8 +154,9 @@ export function openChallengeBook(filename = ':memory:') {
     addAttempt(id, round) {
       return addAttempt.run(round.id, round.errorUm, Number(round.success), id, round.group, attemptLimit).changes === 1
     },
-    finish(id, publish) {
-      return finish.run(publish ? 'published' : 'skipped', id, attemptLimit).changes === 1
+    latestPublished(eventId = event.get().id) {
+      const row = latest.get(eventId)
+      return row ? { ...row } : null
     },
     newEvent() { return newEvent.run().changes === 1 },
     top(group, eventId = event.get().id) { return top.all(eventId, group).map(score) },

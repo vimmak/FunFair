@@ -54,17 +54,17 @@ function updateRanking() {
 }
 function checkAttempt(frame) {
   const round = observeRound(frame)
-  if (!challenge || challenge.attempts.length >= 5) return
+  if (!challenge) return
   if (!frame.online || [0, 10, 900, 905].includes(frame.state)) attemptArmed = false
   if (frame.online && [30, 40, 50].includes(frame.state)) attemptArmed = true
   if (!round || !attemptArmed) return
-  attemptArmed = false
   if (round.group !== challenge.group) {
     challengeNotice = '当前难度与正式挑战不一致，本次未计入。'
   } else {
     ranking.addAttempt(challenge.id, round)
     challengeNotice = ''
   }
+  attemptArmed = false
   updateRanking()
 }
 function publish(frame) {
@@ -92,6 +92,7 @@ const jsonBody = express.json({ limit: '1kb' })
 app.get('/api/local-ranking', (req, res) => {
   res.set('Cache-Control', 'no-store').json({
     enabled: Boolean(ranking), eventId, challenge, challengeNotice,
+    latestPublished: ranking?.latestPublished(eventId) ?? null,
     boards: ranking ? Object.fromEntries(rankingGroups.map(group => [group, ranking.top(group)])) : {}
   })
 })
@@ -115,16 +116,6 @@ app.post('/api/local-ranking/start', localJson, jsonBody, (req, res) => {
     return res.status(409).json({ error: '已有挑战进行中，或该玩家已用完本场该难度的机会' })
   }
   attemptArmed = false
-  challengeNotice = ''
-  updateRanking()
-  res.sendStatus(204)
-})
-app.post('/api/local-ranking/finish', localJson, jsonBody, (req, res) => {
-  if (!ranking) return res.status(503).json({ error: '排行榜未启用' })
-  if (typeof req.body?.publish !== 'boolean') return res.status(400).json({ error: '请选择是否录入' })
-  if (!ranking.finish(req.body.challengeId ?? -1, req.body.publish)) {
-    return res.status(409).json({ error: '挑战未完成或已处理' })
-  }
   challengeNotice = ''
   updateRanking()
   res.sendStatus(204)

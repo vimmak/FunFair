@@ -60,7 +60,10 @@
             <strong v-if="bestAttempt">当前最佳 {{ signed(bestAttempt.errorUm) }} mm（第 {{ challenge.bestIndex + 1 }} 次）</strong>
             <span v-if="challengeNotice" role="status">{{ challengeNotice }}</span>
           </template>
-          <span v-else>自由试玩 · 成绩不入榜</span>
+          <template v-else>
+            <span>自由试玩 · 成绩不入榜</span>
+            <span v-if="latestPublished" role="status">最近录入 · {{ latestPublished.name }} · {{ rankingLabels[latestPublished.group] }} · 最佳 {{ signed(latestPublished.errorUm) }} mm</span>
+          </template>
         </div>
 
         <figure class="track" aria-label="夹爪开合轨道">
@@ -172,11 +175,7 @@
         </li>
       </ol>
       <p v-if="challengeNotice" role="status">{{ challengeNotice }}</p>
-      <div v-if="reviewReady" class="ranking-actions">
-        <button type="button" :disabled="recording" @click="finishChallenge(true)">录入最佳成绩</button>
-        <button type="button" :disabled="recording" @click="finishChallenge(false)">不录入</button>
-      </div>
-      <p v-else>按实体复位继续，停稳后自动记下一次。</p>
+      <p>按实体复位继续。第 5 次停稳后自动录入最佳成绩。</p>
     </template>
 
     <template v-else>

@@ -44,6 +44,7 @@ createApp({
     rankingEnabled: false,
     eventId: null,
     challenge: null,
+    latestPublished: null,
     challengeNotice: '',
     boards: {},
     rankingRequest: 0,
@@ -84,7 +85,6 @@ createApp({
     },
     attemptsDone() { return this.challenge?.attempts.length ?? 0 },
     bestAttempt() { return this.challenge?.attempts[this.challenge.bestIndex] },
-    reviewReady() { return this.attemptsDone === 5 },
     canStartChallenge() { return this.frame?.state === 80 && this.outcome && !this.queuedDifficultyLabel },
     shownGroup() { return this.rankingFilter || this.f?.rankGroup || 'simple' },
     leaders() { return this.boards[this.shownGroup] ?? [] },
@@ -112,7 +112,6 @@ createApp({
     hint() {
       if (!this.online) return this.reason || '等待现场数据'
       if (this.faulted) return '请查看设备状态和诊断码'
-      if (this.reviewReady) return '5 次已完成，请工作人员确认最佳成绩'
       if (this.outcome) {
         if (this.challenge && this.attemptsDone === 0) return '按下复位按钮，开始第 1 次正式挑战'
         return '按下复位按钮，继续挑战'
@@ -150,7 +149,7 @@ createApp({
       try {
         const response = await fetch('/api/local-ranking')
         if (!response.ok) throw new Error('榜单读取失败')
-        const { enabled, boards, eventId, challenge, challengeNotice } = await response.json()
+        const { enabled, boards, eventId, challenge, challengeNotice, latestPublished } = await response.json()
         if (request < this.rankingApplied) return
         this.rankingApplied = request
         if (this.rankingEnabled && eventId === this.eventId) {
@@ -164,6 +163,7 @@ createApp({
         this.boards = boards
         this.eventId = eventId
         this.challenge = challenge
+        this.latestPublished = latestPublished
         this.challengeNotice = challengeNotice
       } catch (error) {
         this.recordingMessage = error.message
@@ -187,11 +187,6 @@ createApp({
     startChallenge() {
       if (!this.selectedPlayer || !this.canStartChallenge) return
       return this.sendRankingAction('start', { playerId: this.selectedPlayer, eventId: this.eventId }, '已选人。按实体复位开始第 1 次。', true)
-    },
-    finishChallenge(publish) {
-      if (!this.reviewReady) return
-      const message = publish ? '最佳成绩已录入。' : '本组结束，已回到自由试玩。'
-      return this.sendRankingAction('finish', { challengeId: this.challenge.id, publish }, message)
     },
     startNewEvent() {
       if (this.challenge || this.recording) return

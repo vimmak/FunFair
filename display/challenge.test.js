@@ -19,24 +19,25 @@ test('同场同档一次正式挑战，五次后只发布绝对偏差最小的�
   assert.equal(book.start({ id: '002', name: '乙' }, 'simple'), false)
   assert.equal(book.newEvent(), false)
   assert.equal(book.addAttempt(id, attempt(999, 1, 'simple')), false)
-  for (const [index, error] of [900, -30, 620, 30, 550].entries()) {
-    assert.equal(book.finish(id, true), false)
+  for (const [index, error] of [900, -30, 620, 30].entries()) {
     assert.equal(book.addAttempt(id, attempt(index, error)), true)
     assert.equal(book.addAttempt(id, attempt(index, 0)), false)
   }
   assert.equal(book.current().bestIndex, 1)
-  assert.equal(book.addAttempt(id, attempt(6, 0)), false)
   assert.deepEqual(book.top('challenge'), [])
-  assert.equal(book.finish(id, true), true)
-  assert.equal(book.finish(id, true), false)
+  assert.equal(book.latestPublished(), null)
+  assert.equal(book.addAttempt(id, attempt(4, 550)), true)
+  assert.equal(book.addAttempt(id, attempt(4, 0)), false)
+  assert.equal(book.addAttempt(id, attempt(6, 0)), false)
   assert.deepEqual(book.top('challenge'), [{ challengeId: id, name: player.label, errorUm: -30, success: true }])
+  assert.deepEqual(book.latestPublished(), { name: player.label, group: 'challenge', errorUm: -30 })
   assert.deepEqual(book.top('simple'), [])
   assert.equal(book.current(), null)
   assert.equal(book.start(player, 'challenge'), false)
   book.close()
 })
 
-test('挑战可恢复，不录入仍消耗本场机会，新场次归档且恢复机会', () => {
+test('挑战可恢复，自动录入跨重启保留，新场次归档且恢复机会', () => {
   const dir = mkdtempSync(join(tmpdir(), 'funfair-challenge-'))
   const file = join(dir, 'rank.sqlite')
   let book = openChallengeBook(file)
@@ -49,17 +50,18 @@ test('挑战可恢复，不录入仍消耗本场机会，新场次归档且恢�
     book = openChallengeBook(file)
     assert.equal(book.current().attempts.length, 1)
     for (let index = 2; index <= 5; index++) book.addAttempt(id, attempt(index, index * 10))
-    assert.equal(book.finish(id, false), true)
-    assert.deepEqual(book.top('challenge'), [])
+    book.close()
+    book = openChallengeBook(file)
+    assert.equal(book.current(), null)
+    assert.equal(book.top('challenge').length, 1)
+    assert.equal(book.addAttempt(id, attempt(5, 0)), false)
     assert.equal(book.start(player, 'challenge'), false)
-    const published = { id: '002', name: '乙' }
-    assert.equal(book.start(published, 'challenge'), true)
-    for (let index = 6; index <= 10; index++) book.addAttempt(book.current().id, attempt(index, 500))
-    assert.equal(book.finish(book.current().id, true), true)
     assert.equal(book.newEvent(), true)
     assert.equal(book.eventId(), original + 1)
     assert.deepEqual(book.top('challenge'), [])
-    assert.equal(book.top('challenge', original)[0].name, '乙')
+    assert.equal(book.latestPublished(), null)
+    assert.equal(book.top('challenge', original)[0].name, player.label)
+    assert.equal(book.latestPublished(original).errorUm, 20)
     assert.equal(book.start(player, 'challenge'), true)
   } finally {
     book.close()
@@ -78,7 +80,6 @@ test('各档独立返回前八名，按绝对偏差升序排列', () => {
           const errorUm = (index % 2 ? -1 : 1) * (index + round * 10)
           assert.equal(book.addAttempt(id, attempt(`${id}-${round}`, errorUm, group)), true)
         }
-        assert.equal(book.finish(id, true), true)
       }
       assert.deepEqual(book.top(group).map(({ name }) => name),
         Array.from({ length: 8 }, (_, i) => group + (i + 1)))
@@ -135,7 +136,8 @@ test('升级已有成绩库保留原档成绩和进行中挑战，同一玩家�
     assert.equal(book.current().attempts.length, 1)
     assert.equal(book.start(player, 'advanced'), false)
     for (let i = 0; i < 4; i++) assert.equal(book.addAttempt(9, attempt('resumed-' + i, 500)), true)
-    assert.equal(book.finish(9, false), true)
+    assert.equal(book.current(), null)
+    assert.equal(book.top('challenge')[0].challengeId, 9)
     assert.equal(book.start(player, 'simple'), false)
     for (const group of ['advanced', 'challenge']) {
       assert.equal(book.start(player, group), true)
@@ -143,16 +145,54 @@ test('升级已有成绩库保留原档成绩和进行中挑战，同一玩家�
       for (let i = 0; i < 5; i++) {
         assert.equal(book.addAttempt(id, attempt(group + i, 100 + i, group)), true)
       }
-      assert.equal(book.finish(id, true), true)
-      assert.deepEqual(book.top(group), [{ challengeId: id, name: player.label, errorUm: 100, success: true }])
+      assert.deepEqual(book.top(group)[0], { challengeId: id, name: player.label, errorUm: 100, success: true })
       assert.equal(book.start(player, group), false)
     }
     book.close()
     book = openChallengeBook(file)
-    assert.deepEqual(['simple', 'advanced', 'challenge'].map(group => book.top(group).length), [1, 1, 1])
+    assert.deepEqual(['simple', 'advanced', 'challenge'].map(group => book.top(group).length), [1, 1, 2])
   } finally {
     legacy?.close()
     book?.close()
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test('升级后自动录入旧版已有五次成绩的待确认挑战，保留旧版跳过的决定', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'funfair-challenge-publish-'))
+  const file = join(dir, 'rank.sqlite')
+  try {
+    const book = openChallengeBook(file)
+    book.start(player, 'challenge')
+    const { id } = book.current()
+    book.close()
+    const legacy = new DatabaseSync(file)
+    try {
+      legacy.exec(`
+        DROP TRIGGER publish_completed_challenge;
+        INSERT INTO ranking_challenges (event_id, player_id, name, avatar, difficulty, status)
+        VALUES (1, '002', '乙', 0, 'challenge', 'skipped');
+      `)
+      const add = legacy.prepare(`
+        INSERT INTO ranking_attempts (challenge_id, round_id, error_um, success) VALUES (?, ?, ?, 1)
+      `)
+      for (let index = 1; index <= 5; index++) {
+        add.run(id, 'pending-' + index, index * 12)
+        add.run(id + 1, 'skipped-' + index, 0)
+      }
+    } finally {
+      legacy.close()
+    }
+    for (let restart = 0; restart < 2; restart++) {
+      const upgraded = openChallengeBook(file)
+      try {
+        assert.equal(upgraded.current(), null)
+        assert.deepEqual(upgraded.top('challenge'), [{ challengeId: id, name: player.label, errorUm: 12, success: true }])
+      } finally {
+        upgraded.close()
+      }
+    }
+  } finally {
     rmSync(dir, { recursive: true, force: true })
   }
 })
