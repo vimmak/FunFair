@@ -1,15 +1,11 @@
 import { createApp } from '/vue.js'
+import { languageKey, savedLanguage, translate } from './locale.js'
 
 const runningStates = [30, 40, 50]
 const stoppingStates = [55, 60, 70]
-const difficultyLabels = { 1: '简单', 2: '进阶', 3: '挑战' }
-const medals = [
-  { style: 'purple', label: '第 1 名 · 紫色荣誉奖牌' },
-  { style: 'gold', label: '第 2 名 · 金牌' },
-  { style: 'silver', label: '第 3 名 · 银牌' },
-  { style: 'bronze', label: '第 4 名 · 铜牌' }
-]
-const rankingLabels = { simple: '简单', advanced: '进阶', challenge: '挑战', fixed: '固定目标', moving: '移动目标' }
+const difficulties = ['simple', 'advanced', 'challenge']
+const rankingGroups = [...difficulties, 'fixed', 'moving']
+const medals = ['purple', 'gold', 'silver', 'bronze']
 const snowflakes = [
   { lanes: [1, 1.7, 2.4, 3.2, 3.7, 66, 66.6, 96.3, 96.8, 97.6, 98.3, 99], size: 2, duration: 15, opacity: 0.52 },
   { lanes: [1.4, 2.8, 66.3, 97.2, 98.6], size: 4, duration: 10, opacity: 0.72 }
@@ -28,6 +24,7 @@ const snowflakes = [
 
 createApp({
   data: () => ({
+    language: savedLanguage(),
     f: null,
     online: false,
     demo: false,
@@ -37,20 +34,17 @@ createApp({
     hitFlash: false,
     full: false,
     fullscreenError: '',
-    difficultyLabels,
     difficultySelection: 1,
     difficultyBusy: false,
     difficultyMessage: '',
     rankingEnabled: false,
     eventId: null,
     challenge: null,
-    latestPublished: null,
     challengeNotice: '',
     boards: {},
     rankingRequest: 0,
     rankingApplied: 0,
     newScoreIds: [],
-    rankingLabels,
     medals,
     rankingFilter: '',
     players: [],
@@ -60,6 +54,8 @@ createApp({
     recordingMessage: ''
   }),
   computed: {
+    difficultyLabels() { return Object.fromEntries(difficulties.map((key, index) => [index + 1, this.t(key)])) },
+    rankingLabels() { return Object.fromEntries(rankingGroups.map(key => [key, this.t(key)])) },
     frame() { return this.online ? this.f : null },
     winterSnow() { return Boolean(this.frame) && !this.faulted },
     running() { return runningStates.includes(this.frame?.state) },
@@ -70,18 +66,18 @@ createApp({
       return this.running && Math.abs(this.frame.actual - this.frame.target) < this.frame.tolerance
     },
     connectionLabel() {
-      if (!this.online) return 'PLC 离线'
-      return this.demo ? '演示模式' : 'PLC 在线'
+      if (!this.online) return this.t('plcOffline')
+      return this.t(this.demo ? 'demo' : 'plcOnline')
     },
     modeLabel() {
       if (!this.frame) return ''
-      return { 1: '固定目标', 2: '移动目标' }[this.frame.mode] ?? '模式未知'
+      return this.t({ 1: 'fixed', 2: 'moving' }[this.frame.mode] ?? 'unknownMode')
     },
     canSetDifficulty() { return this.frame?.protocolVersion === 4 },
-    activeDifficultyLabel() { return difficultyLabels[this.frame?.activeDifficulty] },
+    activeDifficultyLabel() { return this.difficultyLabels[this.frame?.activeDifficulty] },
     queuedDifficultyLabel() {
       const { difficultyRequest, activeDifficulty } = this.frame ?? {}
-      return difficultyRequest !== activeDifficulty ? difficultyLabels[difficultyRequest] : undefined
+      return difficultyRequest !== activeDifficulty ? this.difficultyLabels[difficultyRequest] : undefined
     },
     attemptsDone() { return this.challenge?.attempts.length ?? 0 },
     bestAttempt() { return this.challenge?.attempts[this.challenge.bestIndex] },
@@ -101,28 +97,28 @@ createApp({
       return this.overlap ? 'ready' : 'normal'
     },
     title() {
-      if (!this.online) return this.f ? '连接中断' : '等待连接'
-      if (this.faulted) return '夹爪等待恢复'
-      if (this.outcome) return this.frame.success ? '命中！' : '未命中'
-      if (this.stopping) return '等待停稳'
-      if (this.frame.state === 10) return '等待启动'
-      if (this.frame.state === 0) return '等待夹爪就绪'
-      return this.overlap ? '现在暂停' : '看准目标'
+      if (!this.online) return this.t(this.f ? 'disconnected' : 'connecting')
+      if (this.faulted) return this.t('fault')
+      if (this.outcome) return this.t(this.frame.success ? 'hitTitle' : 'miss')
+      if (this.stopping) return this.t('settling')
+      if (this.frame.state === 10) return this.t('ready')
+      if (this.frame.state === 0) return this.t('waiting')
+      return this.t(this.overlap ? 'pauseNow' : 'aim')
     },
     hint() {
-      if (!this.online) return this.reason || '等待现场数据'
-      if (this.faulted) return '请查看设备状态和诊断码'
+      if (!this.online) return this.t(this.reason || 'waitingData')
+      if (this.faulted) return this.t('checkDiagnostics')
       if (this.outcome) {
-        if (this.challenge && this.attemptsDone === 0) return '按下复位按钮，开始第 1 次正式挑战'
-        return '按下复位按钮，继续挑战'
+        if (this.challenge && this.attemptsDone === 0) return this.t('firstAttempt')
+        return this.t('continueGame')
       }
-      if (this.stopping) return '停稳后显示本轮成绩'
-      if (this.frame.state === 10) return '按下复位按钮，开始挑战'
-      if (this.frame.state === 0) return '等待 PLC 获取有效反馈'
-      return this.overlap ? '按下实体暂停按钮' : '夹爪指针进入目标窗口时，按下暂停按钮'
+      if (this.stopping) return this.t('settlingHint')
+      if (this.frame.state === 10) return this.t('readyHint')
+      if (this.frame.state === 0) return this.t('waitingHint')
+      return this.t(this.overlap ? 'pressPause' : 'aimHint')
     },
     announcement() {
-      const status = this.running ? '挑战进行中' : this.title
+      const status = this.running ? this.t('running') : this.title
       return this.connectionLabel + ' · ' + status
     },
     band() {
@@ -134,9 +130,21 @@ createApp({
     pointer() { return this.positionPercent(this.frame.actual) }
   },
   watch: {
+    language: {
+      immediate: true,
+      handler(language) {
+        document.documentElement.lang = language
+        document.title = this.t('pageTitle')
+      }
+    },
     shownGroup() { this.newScoreIds = [] }
   },
   methods: {
+    t(key, values) { return translate(this.language, key, values) },
+    toggleLanguage() {
+      this.language = this.language === 'en' ? 'zh-CN' : 'en'
+      try { localStorage.setItem(languageKey, this.language) } catch { /* Browser storage is optional. */ }
+    },
     positionPercent(value) {
       const { close, open } = this.frame
       return open === close ? 0 : 100 * Math.max(0, Math.min(1, (value - close) / (open - close)))
@@ -148,8 +156,8 @@ createApp({
       const request = ++this.rankingRequest
       try {
         const response = await fetch('/api/local-ranking')
-        if (!response.ok) throw new Error('榜单读取失败')
-        const { enabled, boards, eventId, challenge, challengeNotice, latestPublished } = await response.json()
+        if (!response.ok) throw new Error('rankingReadError')
+        const { enabled, boards, eventId, challenge, challengeNotice } = await response.json()
         if (request < this.rankingApplied) return
         this.rankingApplied = request
         if (this.rankingEnabled && eventId === this.eventId) {
@@ -163,7 +171,6 @@ createApp({
         this.boards = boards
         this.eventId = eventId
         this.challenge = challenge
-        this.latestPublished = latestPublished
         this.challengeNotice = challengeNotice
       } catch (error) {
         this.recordingMessage = error.message
@@ -178,7 +185,7 @@ createApp({
       dialog.showModal()
       try {
         const response = await fetch('/api/local-ranking/players')
-        if (!response.ok) throw new Error('名单读取失败')
+        if (!response.ok) throw new Error('playerReadError')
         this.players = await response.json()
       } catch (error) {
         this.recordingMessage = error.message
@@ -186,12 +193,12 @@ createApp({
     },
     startChallenge() {
       if (!this.selectedPlayer || !this.canStartChallenge) return
-      return this.sendRankingAction('start', { playerId: this.selectedPlayer, eventId: this.eventId }, '已选人。按实体复位开始第 1 次。', true)
+      return this.sendRankingAction('start', { playerId: this.selectedPlayer, eventId: this.eventId }, 'playerSelected', true)
     },
     startNewEvent() {
       if (this.challenge || this.recording) return
-      if (!window.confirm('开始新场次？当前榜单将归档，每位玩家恢复 5 次机会。')) return
-      return this.sendRankingAction('new-event', { eventId: this.eventId }, '已开始新场次。')
+      if (!window.confirm(this.t('confirmNewEvent'))) return
+      return this.sendRankingAction('new-event', { eventId: this.eventId }, 'newEventStarted')
     },
     async sendRankingAction(action, body, message, close = false) {
       if (this.recording) return
@@ -205,7 +212,7 @@ createApp({
         })
         if (!response.ok) {
           const result = await response.json().catch(() => ({}))
-          throw new Error(result.error ?? '排行榜操作失败')
+          throw new Error(result.error ?? 'rankingActionError')
         }
         await this.refreshRanking()
         this.selectedPlayer = ''
@@ -235,11 +242,9 @@ createApp({
         })
         if (!response.ok) {
           const result = await response.json().catch(() => ({}))
-          throw new Error(result.error ?? '难度请求未确认')
+          throw new Error(result.error ?? 'difficultyError')
         }
-        this.difficultyMessage = this.demo
-          ? '已写入请求。下一轮演示时生效。'
-          : '已写入请求。按实体复位按钮进入下一轮时生效。'
+        this.difficultyMessage = this.demo ? 'difficultySetDemo' : 'difficultySet'
       } catch (error) {
         this.difficultyMessage = error.message
       } finally {
@@ -252,7 +257,7 @@ createApp({
         if (document.fullscreenElement) await document.exitFullscreen()
         else await document.documentElement.requestFullscreen()
       } catch {
-        this.fullscreenError = '无法切换全屏'
+        this.fullscreenError = 'fullscreenError'
       }
     }
   },
@@ -282,12 +287,12 @@ createApp({
       this.reason = frame.reason
       if (frame.online) this.f = frame
     }
-    events.onerror = () => { this.online = false; this.hitFlash = false; this.reason = '等待本地服务重连' }
+    events.onerror = () => { this.online = false; this.hitFlash = false; this.reason = 'reconnecting' }
     setInterval(() => {
       if (this.online && Date.now() - this.received > 2000) {
         this.online = false
         this.hitFlash = false
-        this.reason = '数据停止刷新'
+        this.reason = 'stale'
       }
     }, 500)
   }

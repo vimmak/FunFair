@@ -82,7 +82,7 @@ body { margin: 0; min-height: 100svh; display: grid; place-items: center; }
   font-weight: 800;
 }
 
-.controls { gap: .75cqw; font-size: max(14px, 1.02cqw); }
+.controls { flex-wrap: wrap; justify-content: flex-end; gap: .75cqw; font-size: max(14px, 1.02cqw); }
 .controls > * { white-space: nowrap; }
 .mode, .connection, button {
   display: inline-flex;
@@ -116,6 +116,8 @@ button {
 }
 button:hover { background: #005382; }
 button:focus-visible { outline: 3px solid var(--brand-navy); outline-offset: 4px; }
+.language-toggle { min-width: 5.2em; color: var(--brand-navy); background: var(--surface); border-color: var(--line); }
+.language-toggle:hover { background: #e4f2f9; }
 .fullscreen-icon {
   width: .88em;
   height: .88em;
@@ -167,6 +169,7 @@ button:focus-visible { outline: 3px solid var(--brand-navy); outline-offset: 4px
   line-height: 1.1;
   font-weight: 800;
 }
+html:lang(en) .prompt h2 { font-size: 3.65cqw; }
 .prompt p {
   margin: .6cqw 0 0;
   color: var(--muted);
@@ -331,10 +334,11 @@ small { color: var(--muted); font: 600 max(12px, .34em) var(--number-font); }
   .dashboard { grid-template-rows: auto auto 1fr; gap: 14px; padding: 16px 4.4cqw; }
   .toolbar { flex-wrap: wrap; gap: 10px; }
   .toolbar h1 { font-size: max(24px, 5cqw); }
-  .controls { gap: 8px; flex-wrap: wrap; }
+  .controls { gap: 8px; justify-content: flex-start; }
   .game { gap: 17px; padding: 16px; border-top-width: 3px; border-radius: 8px; }
   .game-header { flex-wrap: wrap; align-items: start; gap: 14px; }
   .prompt h2 { font-size: clamp(31px, 8cqw, 54px); }
+  html:lang(en) .prompt h2 { font-size: clamp(27px, 7.25cqw, 48px); }
   .position { text-align: left; }
   .position strong { font-size: clamp(38px, 8.5cqw, 72px); }
   .track { gap: 8px; padding: 12px; border-radius: 5px; }
