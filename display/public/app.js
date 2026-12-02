@@ -11,8 +11,8 @@ const medals = [
 ]
 const rankingLabels = { simple: '简单', advanced: '进阶', challenge: '挑战', fixed: '固定目标', moving: '移动目标' }
 const snowflakes = [
-  { lanes: [1.5, 2.5, 4, 6, 10, 66, 66.6, 89, 94, 96, 97.5, 98.5], size: 2, duration: 15, opacity: 0.52 },
-  { lanes: [2, 6, 66.3, 95, 98], size: 4, duration: 10, opacity: 0.72 }
+  { lanes: [1, 1.7, 2.4, 3.2, 3.7, 66, 66.6, 96.3, 96.8, 97.6, 98.3, 99], size: 2, duration: 15, opacity: 0.52 },
+  { lanes: [1.4, 2.8, 66.3, 97.2, 98.6], size: 4, duration: 10, opacity: 0.72 }
 ].flatMap(({ lanes, size, duration, opacity }) => lanes.map((lane, index) => {
   const seconds = duration + index % 5
   const phase = (index * 17 + size * 11) % 100
@@ -60,7 +60,7 @@ createApp({
   }),
   computed: {
     frame() { return this.online ? this.f : null },
-    winterIdle() { return this.frame?.state === 10 && !this.outcome },
+    winterSnow() { return Boolean(this.frame) && !this.faulted },
     running() { return runningStates.includes(this.frame?.state) },
     stopping() { return stoppingStates.includes(this.frame?.state) },
     faulted() { return [900, 905].includes(this.frame?.state) },

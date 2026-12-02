@@ -33,6 +33,11 @@ body { margin: 0; min-height: 100svh; display: grid; place-items: center; }
 }
 
 .brand-banner {
+  --rule-start: 57.96%;
+  --rule-end: 62.35%;
+  --rule-lower: 62.5%;
+  --rule-upper: 38.46%;
+  --rule-width: 3.85%;
   position: relative;
   aspect-ratio: 128 / 13;
   padding: 1.1cqw 4.4cqw 0;
@@ -42,13 +47,15 @@ body { margin: 0; min-height: 100svh; display: grid; place-items: center; }
 .brand-banner::after {
   position: absolute;
   inset: 0;
+  z-index: 1;
   background: var(--brand-blue);
   content: "";
   pointer-events: none;
   /* 2048 × 208 reference: 8 px rule, rising 50 px over 90 px. */
   clip-path: polygon(
-    0 62.5%, 57.96% 62.5%, 62.35% 38.46%, 100% 38.46%,
-    100% 42.31%, 62.35% 42.31%, 57.96% 66.35%, 0 66.35%
+    0 var(--rule-lower), var(--rule-start) var(--rule-lower), var(--rule-end) var(--rule-upper), 100% var(--rule-upper),
+    100% calc(var(--rule-upper) + var(--rule-width)), var(--rule-end) calc(var(--rule-upper) + var(--rule-width)),
+    var(--rule-start) calc(var(--rule-lower) + var(--rule-width)), 0 calc(var(--rule-lower) + var(--rule-width))
   );
 }
 
@@ -310,14 +317,17 @@ small { color: var(--muted); font: 600 max(12px, .34em) var(--number-font); }
 @media (max-width: 760px), (max-aspect-ratio: 1 / 1) {
   body { place-items: start center; }
   .kiosk { width: 100%; min-height: 100svh; aspect-ratio: auto; }
-  .brand-banner { aspect-ratio: auto; height: max(66px, 10.15625cqw); padding: 9px 4.4cqw 0; }
-  .brand { width: max(93px, 12cqw); }
-  .brand-banner::after {
-    clip-path: polygon(
-      0 64%, calc(58% - 16px) 64%, calc(58% + 16px) calc(64% - 18px), 100% calc(64% - 18px),
-      100% calc(64% - 15px), calc(58% + 16px) calc(64% - 15px), calc(58% - 16px) calc(64% + 3px), 0 calc(64% + 3px)
-    );
+  .brand-banner {
+    --rule-start: calc(58% - 16px);
+    --rule-end: calc(58% + 16px);
+    --rule-lower: 64%;
+    --rule-upper: calc(64% - 18px);
+    --rule-width: 3px;
+    aspect-ratio: auto;
+    height: max(66px, 10.15625cqw);
+    padding: 9px 4.4cqw 0;
   }
+  .brand { width: max(93px, 12cqw); }
   .dashboard { grid-template-rows: auto auto 1fr; gap: 14px; padding: 16px 4.4cqw; }
   .toolbar { flex-wrap: wrap; gap: 10px; }
   .toolbar h1 { font-size: max(24px, 5cqw); }

@@ -3,52 +3,113 @@
 .winter-brand {
   position: relative;
   z-index: 3;
-  display: flex;
-  align-items: center;
   width: fit-content;
-  gap: clamp(6px, .9cqw, 22px);
 }
-.winter-tree {
-  position: relative;
-  width: clamp(16px, 1.9cqw, 48px);
-  aspect-ratio: 1 / 1.15;
-  text-align: center;
-  color: #ffe29b;
-  font-size: clamp(9px, .8cqw, 21px);
-  line-height: 1;
-  text-shadow: 0 0 8px #ffcf66;
-}
-.winter-tree::before {
-  content: "";
+.winter-hat {
   position: absolute;
-  inset: 24% 0 0;
-  background:
-    radial-gradient(circle at 57% 34%, #ffe29b 0 5%, transparent 6%),
-    radial-gradient(circle at 38% 56%, #fcaca0 0 5%, transparent 6%),
-    radial-gradient(circle at 64% 68%, #e9faff 0 5%, transparent 6%),
-    linear-gradient(145deg, #b5efdd, #3bba93 76%);
-  clip-path: polygon(50% 0, 76% 39%, 65% 39%, 90% 66%, 72% 66%, 100% 88%,
-    58% 88%, 58% 100%, 42% 100%, 42% 88%, 0 88%, 28% 66%, 10% 66%, 35% 39%, 24% 39%);
-}
-.winter-lights {
-  position: absolute;
-  z-index: 1;
-  inset: 42.31% 5% auto 66%;
-  display: flex;
-  justify-content: space-between;
+  top: -16%;
+  right: -7%;
+  width: 34%;
+  aspect-ratio: 1.68;
+  transform: rotate(9deg);
+  filter: drop-shadow(0 2px 2px #00264280);
   pointer-events: none;
 }
-.winter-lights i {
-  width: clamp(4px, .43cqw, 11px);
-  height: clamp(7px, .78cqw, 20px);
-  border-radius: 30% 30% 50% 50%;
-  color: #c4f3ff;
-  background: currentColor;
-  box-shadow: 0 0 9px currentColor;
+.winter-hat i { display: block; position: absolute; }
+.winter-hat-cap {
+  inset: 0 4% 13% 2%;
+  background: radial-gradient(ellipse at 42% 27%, #fa5966, #e82f43 52%, #a5182f 88%);
+  clip-path: polygon(0 80%, 7% 62%, 15% 40%, 25% 22%, 37% 9%, 49% 4%, 61% 7%, 73% 18%, 83% 35%,
+    91% 56%, 97% 77%, 100% 94%, 90% 95%, 79% 77%, 68% 58%, 66% 72%, 70% 93%, 0 98%);
 }
-.winter-lights i:nth-child(even) { color: #ffe29b; }
-.winter-idle .winter-lights i { animation: winter-lamp 3.2s ease-in-out infinite alternate; }
-.winter-idle .winter-lights i:nth-child(even) { animation-delay: -1.7s; }
+.winter-hat-brim {
+  inset: 66% 29% 9% 0;
+  border-radius: 48% 53% 36% 38% / 60% 62% 43% 45%;
+  background: linear-gradient(165deg, #fffdf7 56%, #c5d7df 100%);
+}
+.winter-hat-pom {
+  inset: auto 0 0 auto;
+  width: 21%;
+  aspect-ratio: 1;
+  border-radius: 46% 54% 49% 51%;
+  background: radial-gradient(circle at 35% 30%, #fffdf7 51%, #cfdee3 82%);
+}
+
+.winter-lights {
+  --loop-width: clamp(11px, 2.25cqw, 58px);
+  --loop-height: clamp(10px, 1.6cqw, 42px);
+  --rule-middle: calc((var(--rule-lower) + var(--rule-upper)) / 2);
+  --rule-center: calc(var(--rule-width) / 2);
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.winter-lights::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: #6595a2;
+  clip-path: polygon(
+    calc(var(--rule-start) - 10%) calc(var(--rule-lower) - 2px), var(--rule-start) calc(var(--rule-lower) - 2px),
+    var(--rule-end) calc(var(--rule-upper) - 2px), calc(var(--rule-end) + 15%) calc(var(--rule-upper) - 2px),
+    calc(var(--rule-end) + 15%) calc(var(--rule-upper) - 1px), var(--rule-end) calc(var(--rule-upper) - 1px),
+    var(--rule-start) calc(var(--rule-lower) - 1px), calc(var(--rule-start) - 10%) calc(var(--rule-lower) - 1px)
+  );
+}
+.winter-lights i {
+  --wire-angle: 61deg;
+  position: absolute;
+  top: calc(var(--rule-upper) + var(--rule-center));
+  width: var(--loop-width);
+  height: var(--loop-height);
+  margin: calc(var(--loop-height) / -2) 0 0 calc(var(--loop-width) / -2);
+}
+.winter-lights i:nth-child(-n+3) { top: calc(var(--rule-lower) + var(--rule-center)); }
+.winter-lights i:nth-child(1) { left: calc(var(--rule-start) - 10%); }
+.winter-lights i:nth-child(2) { left: calc(var(--rule-start) - 6%); }
+.winter-lights i:nth-child(3) { left: calc(var(--rule-start) - 2%); }
+.winter-lights i:nth-child(4) {
+  --wire-angle: 34deg;
+  top: calc(var(--rule-middle) + var(--rule-center));
+  left: calc((var(--rule-start) + var(--rule-end)) / 2);
+}
+.winter-lights i:nth-child(5) { left: calc(var(--rule-end) + 2%); }
+.winter-lights i:nth-child(6) { left: calc(var(--rule-end) + 6%); }
+.winter-lights i:nth-child(7) { left: calc(var(--rule-end) + 10%); }
+.winter-lights i:nth-child(8) { left: calc(var(--rule-end) + 14%); }
+.winter-lights i::before, .winter-lights i::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border: max(1px, .09cqw) solid #6595a2;
+  border-radius: 50%;
+  transform: rotate(var(--wire-angle)) scaleX(.58);
+}
+.winter-lights i::after {
+  z-index: 2;
+  border-color: #b1ccd0;
+  clip-path: inset(0 0 0 48%);
+}
+.winter-lights b {
+  position: absolute;
+  z-index: 2;
+  top: 82%;
+  left: 58%;
+  width: clamp(4px, .5cqw, 13px);
+  height: clamp(6px, .74cqw, 19px);
+  border-radius: 35% 35% 55% 55%;
+  color: #ffe29b;
+  background: currentColor;
+  box-shadow: 0 0 clamp(5px, .52cqw, 14px) currentColor;
+  transform: rotate(-16deg);
+}
+.winter-lights i:nth-child(even) b {
+  top: auto;
+  bottom: 81%;
+  left: 22%;
+  color: #c4f3ff;
+  transform: rotate(164deg);
+}
 
 .winter-snow {
   position: absolute;
@@ -59,7 +120,7 @@
   pointer-events: none;
   transition: opacity .25s;
 }
-.winter-snow.winter-idle { opacity: 1; }
+.winter-snow.winter-snow-active { opacity: 1; }
 .winter-snow i {
   position: absolute;
   top: 0;
@@ -69,7 +130,7 @@
   transform: translateY(var(--rest));
   animation: winter-fall var(--duration) linear var(--delay) infinite paused;
 }
-.winter-snow.winter-idle i { animation-play-state: running; }
+.winter-snow.winter-snow-active i { animation-play-state: running; }
 .winter-snow i::before {
   content: "";
   display: block;
@@ -110,7 +171,6 @@
   animation: winter-sweep .95s ease-out both;
 }
 .kiosk:has(.ranking-dialog[open]) .winter-new-score::after { animation-play-state: paused; }
-@keyframes winter-lamp { to { opacity: .58; } }
 @keyframes winter-fall {
   0% { transform: translate(0, -8px); opacity: 0; }
   12%, 86% { opacity: var(--alpha); }
@@ -130,11 +190,10 @@
 }
 
 @media (max-width: 760px), (max-aspect-ratio: 1 / 1) {
-  .winter-lights { top: calc(64% - 15px); }
   .winter-snow-gap { display: none; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .winter-idle .winter-lights i, .winter-snow i, .winter-locked, .winter-stars i { animation: none; }
+  .winter-snow i, .winter-locked, .winter-stars i { animation: none; }
   .winter-snow { transition: none; }
   .winter-new-score::after { display: none; }
 }

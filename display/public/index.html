@@ -9,14 +9,19 @@
 </head>
 <body>
 <main id="app" class="kiosk" v-cloak>
-  <header class="brand-banner" :class="{ 'winter-idle': winterIdle }">
+  <header class="brand-banner">
     <div class="winter-brand">
       <img class="brand" src="/schunk-logo.png" width="1081" height="363" alt="SCHUNK">
-      <span class="winter-tree" aria-hidden="true">✦</span>
+      <span class="winter-hat" aria-hidden="true">
+        <i class="winter-hat-cap"></i><i class="winter-hat-brim"></i><i class="winter-hat-pom"></i>
+      </span>
     </div>
-    <div class="winter-lights" aria-hidden="true"><i v-for="light in 7" :key="light"></i></div>
+    <div class="winter-lights" aria-hidden="true">
+      <i><b></b></i><i><b></b></i><i><b></b></i><i><b></b></i>
+      <i><b></b></i><i><b></b></i><i><b></b></i><i><b></b></i>
+    </div>
   </header>
-  <div class="winter-snow" :class="{ 'winter-idle': winterIdle }" aria-hidden="true">
+  <div class="winter-snow" :class="{ 'winter-snow-active': winterSnow }" aria-hidden="true">
     <i v-for="(flake, index) in snowflakes" v-show="!flake.gap || rankingEnabled" :key="index"
        :class="{ 'winter-snow-gap': flake.gap }" :style="flake.style"></i>
   </div>
