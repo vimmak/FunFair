@@ -201,12 +201,17 @@ async function poll() {
   }
 }
 if (demo) {
-  const start = Date.now()
+  const start = Date.now() + 2500
   let latest
   let demoDifficulty = demoRequest
   let lastRound = -1
   setInterval(() => {
     const elapsed = Date.now() - start
+    if (elapsed < 0) {
+      publish({ ...replay(0), state: 10, online: true, mode: 1, protocolVersion: 4,
+        difficultyRequest: demoRequest || null, activeDifficulty: null })
+      return
+    }
     const round = Math.floor(elapsed / 8000)
     if (round !== lastRound) {
       demoDifficulty = demoRequest

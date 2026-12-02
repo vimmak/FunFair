@@ -3,18 +3,27 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
-  <title>精准停位挑战</title>
+  <title>冬日停位挑战</title>
   <link rel="stylesheet" href="/style.css">
+  <link rel="stylesheet" href="/winter.css">
 </head>
 <body>
 <main id="app" class="kiosk" v-cloak>
-  <header class="brand-banner">
-    <img class="brand" src="/schunk-logo.png" width="1081" height="363" alt="SCHUNK">
+  <header class="brand-banner" :class="{ 'winter-idle': winterIdle }">
+    <div class="winter-brand">
+      <img class="brand" src="/schunk-logo.png" width="1081" height="363" alt="SCHUNK">
+      <span class="winter-tree" aria-hidden="true">✦</span>
+    </div>
+    <div class="winter-lights" aria-hidden="true"><i v-for="light in 7" :key="light"></i></div>
   </header>
+  <div class="winter-snow" :class="{ 'winter-idle': winterIdle }" aria-hidden="true">
+    <i v-for="(flake, index) in snowflakes" v-show="!flake.gap || rankingEnabled" :key="index"
+       :class="{ 'winter-snow-gap': flake.gap }" :style="flake.style"></i>
+  </div>
 
   <div class="dashboard">
     <div class="toolbar">
-      <h1>精准停位挑战</h1>
+      <h1>冬日停位挑战</h1>
       <div class="controls">
         <span class="mode" v-if="modeLabel">{{ activeDifficultyLabel ? activeDifficultyLabel + ' · ' + modeLabel : modeLabel }}</span>
         <span class="connection" :class="{connected: online}">{{ connectionLabel }}</span>
@@ -58,9 +67,12 @@
             <div class="track-lane"></div>
             <div class="track-ticks"></div>
             <template v-if="frame">
-              <div class="target-window" :style="{ left: band.left + '%', width: band.width + '%' }"></div>
+              <div class="target-window" :class="{ 'winter-locked': stopping }" :style="{ left: band.left + '%', width: band.width + '%' }"></div>
               <div class="target-center" :style="{ left: band.center + '%' }"></div>
               <div class="track-pointer" :style="{ left: pointer + '%' }"></div>
+              <div v-if="hitFlash && outcome && frame.success" :key="frame.seq" class="winter-stars" :style="{ left: band.center + '%' }">
+                <i v-for="star in 6" :key="star">✦</i>
+              </div>
             </template>
           </div>
           <div class="track-ends">
@@ -95,7 +107,8 @@
           </select>
         </div>
         <ol v-if="leaders.length" class="ranking-list" aria-label="前八名">
-          <li v-for="(entry, index) in leaders" :key="index" :data-medal="medals[index]?.style">
+          <li v-for="(entry, index) in leaders" :key="entry.challengeId" :data-medal="medals[index]?.style"
+              :class="{ 'winter-new-score': newScoreIds.includes(entry.challengeId) }">
             <span class="ranking-slot">
               <img v-if="medals[index]" class="ranking-medal" width="144" height="144"
                    :src="'/medals/' + medals[index].style + '.webp'" :alt="medals[index].label">

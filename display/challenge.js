@@ -116,7 +116,7 @@ export function openChallengeBook(filename = ':memory:') {
       FROM ranking_challenges c JOIN ranking_attempts a ON a.challenge_id = c.id
       WHERE c.event_id = ? AND c.difficulty = ? AND c.status = 'published'
     )
-    SELECT name, error_um AS errorUm, success
+    SELECT challenge_id AS challengeId, name, error_um AS errorUm, success
     FROM best WHERE attempt = 1 ORDER BY ABS(error_um), id LIMIT 8
   `)
   const score = row => ({ ...row, success: Boolean(row.success) })

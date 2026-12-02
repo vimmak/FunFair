@@ -29,7 +29,7 @@ test('同场同档一次正式挑战，五次后只发布绝对偏差最小的�
   assert.deepEqual(book.top('challenge'), [])
   assert.equal(book.finish(id, true), true)
   assert.equal(book.finish(id, true), false)
-  assert.deepEqual(book.top('challenge'), [{ name: player.label, errorUm: -30, success: true }])
+  assert.deepEqual(book.top('challenge'), [{ challengeId: id, name: player.label, errorUm: -30, success: true }])
   assert.deepEqual(book.top('simple'), [])
   assert.equal(book.current(), null)
   assert.equal(book.start(player, 'challenge'), false)
@@ -130,7 +130,7 @@ test('升级已有成绩库保留原档成绩和进行中挑战，同一玩家�
     legacy = undefined
 
     book = openChallengeBook(file)
-    assert.deepEqual(book.top('simple'), [{ name: '甲', errorUm: -31, success: true }])
+    assert.deepEqual(book.top('simple'), [{ challengeId: 7, name: '甲', errorUm: -31, success: true }])
     assert.equal(book.current().id, 9)
     assert.equal(book.current().attempts.length, 1)
     assert.equal(book.start(player, 'advanced'), false)
@@ -144,7 +144,7 @@ test('升级已有成绩库保留原档成绩和进行中挑战，同一玩家�
         assert.equal(book.addAttempt(id, attempt(group + i, 100 + i, group)), true)
       }
       assert.equal(book.finish(id, true), true)
-      assert.deepEqual(book.top(group), [{ name: player.label, errorUm: 100, success: true }])
+      assert.deepEqual(book.top(group), [{ challengeId: id, name: player.label, errorUm: 100, success: true }])
       assert.equal(book.start(player, group), false)
     }
     book.close()

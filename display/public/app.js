@@ -10,6 +10,21 @@ const medals = [
   { style: 'bronze', label: '第 4 名 · 铜牌' }
 ]
 const rankingLabels = { simple: '简单', advanced: '进阶', challenge: '挑战', fixed: '固定目标', moving: '移动目标' }
+const snowflakes = [
+  { lanes: [1.5, 2.5, 4, 6, 10, 66, 66.6, 89, 94, 96, 97.5, 98.5], size: 2, duration: 15, opacity: 0.52 },
+  { lanes: [2, 6, 66.3, 95, 98], size: 4, duration: 10, opacity: 0.72 }
+].flatMap(({ lanes, size, duration, opacity }) => lanes.map((lane, index) => {
+  const seconds = duration + index % 5
+  const phase = (index * 17 + size * 11) % 100
+  return {
+    gap: lane >= 66 && lane < 67,
+    style: {
+      '--left': `${lane}%`, '--size': `${size + index % 2}px`, '--alpha': opacity,
+      '--duration': `${seconds}s`, '--delay': `${-seconds * phase / 100}s`,
+      '--rest': `${phase}%`, '--drift': index % 2 === 0 ? '4px' : '-4px'
+    }
+  }
+}))
 
 createApp({
   data: () => ({
@@ -18,6 +33,8 @@ createApp({
     demo: false,
     reason: '',
     received: 0,
+    snowflakes,
+    hitFlash: false,
     full: false,
     fullscreenError: '',
     difficultyLabels,
@@ -29,6 +46,9 @@ createApp({
     challenge: null,
     challengeNotice: '',
     boards: {},
+    rankingRequest: 0,
+    rankingApplied: 0,
+    newScoreIds: [],
     rankingLabels,
     medals,
     rankingFilter: '',
@@ -40,6 +60,7 @@ createApp({
   }),
   computed: {
     frame() { return this.online ? this.f : null },
+    winterIdle() { return this.frame?.state === 10 && !this.outcome },
     running() { return runningStates.includes(this.frame?.state) },
     stopping() { return stoppingStates.includes(this.frame?.state) },
     faulted() { return [900, 905].includes(this.frame?.state) },
@@ -113,6 +134,9 @@ createApp({
     },
     pointer() { return this.positionPercent(this.frame.actual) }
   },
+  watch: {
+    shownGroup() { this.newScoreIds = [] }
+  },
   methods: {
     positionPercent(value) {
       const { close, open } = this.frame
@@ -122,10 +146,20 @@ createApp({
     signed(value) { return (value > 0 ? '+' : '') + this.mm(value) },
     hex(value) { return Number.isFinite(value) ? '0x' + value.toString(16).padStart(4, '0').toUpperCase() : '—' },
     async refreshRanking() {
+      const request = ++this.rankingRequest
       try {
         const response = await fetch('/api/local-ranking')
         if (!response.ok) throw new Error('榜单读取失败')
         const { enabled, boards, eventId, challenge, challengeNotice } = await response.json()
+        if (request < this.rankingApplied) return
+        this.rankingApplied = request
+        if (this.rankingEnabled && eventId === this.eventId) {
+          const previous = new Set(this.leaders.map(entry => entry.challengeId))
+          const added = (boards[this.shownGroup] ?? []).filter(entry => !previous.has(entry.challengeId))
+          if (added.length) this.newScoreIds = added.map(entry => entry.challengeId)
+        } else {
+          this.newScoreIds = []
+        }
         this.rankingEnabled = enabled
         this.boards = boards
         this.eventId = eventId
@@ -245,16 +279,19 @@ createApp({
     events.addEventListener('leaderboard', () => this.refreshRanking())
     events.onmessage = ({ data }) => {
       const frame = JSON.parse(data)
+      if (!frame.online || !frame.valid || !frame.success) this.hitFlash = false
+      else if (this.online && this.f && (!this.f.valid || this.f.seq !== frame.seq)) this.hitFlash = true
       this.received = Date.now()
       this.online = frame.online
       this.demo = frame.demo
       this.reason = frame.reason
       if (frame.online) this.f = frame
     }
-    events.onerror = () => { this.online = false; this.reason = '等待本地服务重连' }
+    events.onerror = () => { this.online = false; this.hitFlash = false; this.reason = '等待本地服务重连' }
     setInterval(() => {
       if (this.online && Date.now() - this.received > 2000) {
         this.online = false
+        this.hitFlash = false
         this.reason = '数据停止刷新'
       }
     }, 500)
